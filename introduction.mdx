@@ -1,0 +1,87 @@
+---
+title: "Braintree iOS SDK"
+description: "Accept payments in your iOS app with Braintree's modular Swift SDK — supporting credit cards, PayPal, Venmo, Apple Pay, and more."
+---
+
+The Braintree iOS SDK is a modular Swift library that enables merchants to accept payments in iOS apps. Pick only the payment modules you need, integrate with your existing checkout flow, and let Braintree handle tokenization and fraud detection.
+
+**Current version:** 7.x (Active) — requires iOS 16+, Xcode 16.2+, Swift 5.10+
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get your first payment tokenized in minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Add the SDK via SPM, CocoaPods, or Carthage
+  </Card>
+  <Card title="Payment Methods" icon="credit-card" href="/payment-methods/credit-cards">
+    Cards, PayPal, Venmo, Apple Pay, and more
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/braintree-core">
+    Full type signatures and method documentation
+  </Card>
+</CardGroup>
+
+## Supported payment methods
+
+<CardGroup cols={3}>
+  <Card title="Credit & Debit Cards" icon="credit-card" href="/payment-methods/credit-cards">
+    Tokenize card data securely using GraphQL or REST
+  </Card>
+  <Card title="PayPal" icon="paypal" href="/payment-methods/paypal">
+    Checkout and vault flows with app switch support
+  </Card>
+  <Card title="Venmo" icon="mobile" href="/payment-methods/venmo">
+    Native Venmo app switch integration
+  </Card>
+  <Card title="Apple Pay" icon="apple" href="/payment-methods/apple-pay">
+    PassKit-based Apple Pay tokenization
+  </Card>
+  <Card title="Local Payments" icon="building-columns" href="/payment-methods/local-payments">
+    iDEAL, Bancontact, and other regional methods
+  </Card>
+  <Card title="SEPA Direct Debit" icon="euro-sign" href="/payment-methods/sepa-direct-debit">
+    European bank account payments
+  </Card>
+</CardGroup>
+
+## Advanced features
+
+<CardGroup cols={2}>
+  <Card title="3D Secure" icon="shield-check" href="/advanced/3d-secure">
+    Reduce fraud with Cardinal Mobile SDK authentication
+  </Card>
+  <Card title="Data Collector" icon="fingerprint" href="/advanced/data-collector">
+    Device fingerprinting for fraud detection
+  </Card>
+  <Card title="Shopper Insights" icon="chart-bar" href="/advanced/shopper-insights">
+    Personalize payment method presentation
+  </Card>
+  <Card title="PayPal Messaging" icon="message" href="/advanced/paypal-messaging">
+    Pay Later and installment offer messaging
+  </Card>
+</CardGroup>
+
+## SDK modules
+
+The SDK is split into independent modules — include only what you need:
+
+| Module | Purpose |
+|---|---|
+| `BraintreeCore` | Networking, configuration, authentication |
+| `BraintreeCard` | Credit/debit card tokenization |
+| `BraintreePayPal` | PayPal checkout and vault |
+| `BraintreeVenmo` | Venmo app switch |
+| `BraintreeApplePay` | Apple Pay integration |
+| `BraintreeThreeDSecure` | 3D Secure authentication |
+| `BraintreeDataCollector` | Device fraud data collection |
+| `BraintreeLocalPayment` | Local/alternative payment methods |
+| `BraintreeSEPADirectDebit` | SEPA bank transfers |
+| `BraintreeShopperInsights` | Shopper enrichment data |
+| `BraintreePayPalMessaging` | Pay Later UI messaging |
+| `BraintreeUIComponents` | Branded PayPal and Venmo buttons |
+| `BraintreeAmericanExpress` | AmEx rewards handling |
+
+<Note>
+`BraintreePayPal` and `BraintreeLocalPayment` both require `BraintreeDataCollector` to be included in your project.
+</Note>

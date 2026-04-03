@@ -1,0 +1,116 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Braintree iOS SDK",
+  "projectDescription": "A modular Swift SDK for accepting credit cards, PayPal, Venmo, Apple Pay, and other payment methods in iOS apps.",
+  "theme": "luma",
+  "primaryColor": "#043484",
+  "lightColor": "#049cde",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Payment Methods",
+            "pages": [
+              "payment-methods/credit-cards",
+              "payment-methods/paypal",
+              "payment-methods/venmo",
+              "payment-methods/apple-pay",
+              "payment-methods/local-payments",
+              "payment-methods/sepa-direct-debit"
+            ]
+          },
+          {
+            "group": "Advanced Features",
+            "pages": [
+              "advanced/3d-secure",
+              "advanced/data-collector",
+              "advanced/shopper-insights",
+              "advanced/american-express",
+              "advanced/paypal-messaging"
+            ]
+          },
+          {
+            "group": "UI Components",
+            "pages": [
+              "ui-components/payment-buttons",
+              "ui-components/paypal-button",
+              "ui-components/venmo-button"
+            ]
+          },
+          {
+            "group": "Migration & Support",
+            "pages": [
+              "migration/v7-migration",
+              "migration/sdk-versions",
+              "migration/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api/braintree-core",
+              "api/bt-api-client",
+              "api/bt-payment-method-nonce"
+            ]
+          },
+          {
+            "group": "Payment Clients",
+            "pages": [
+              "api/bt-card-client",
+              "api/bt-paypal-client",
+              "api/bt-venmo-client",
+              "api/bt-apple-pay-client",
+              "api/bt-three-d-secure-client",
+              "api/bt-local-payment-client",
+              "api/bt-sepa-direct-debit-client",
+              "api/bt-data-collector"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "13 modular payment method libraries (only include what you need)",
+    "Swift async/await API with completion handler parity",
+    "Support for SPM, CocoaPods, and Carthage",
+    "Branded PayPal and Venmo payment buttons via BraintreeUIComponents",
+    "3D Secure authentication via Cardinal Mobile SDK",
+    "Device data collection for fraud detection",
+    "Shopper Insights for personalized payment experiences",
+    "iOS 16+ support with Xcode 16.2+"
+  ],
+  "publicApiSurface": [
+    "BTCardClient.tokenize(_:completion:)",
+    "BTCardClient.tokenize(_:) async throws -> BTCardNonce",
+    "BTPayPalClient.tokenizePayPalAccount(with:completion:)",
+    "BTVenmoClient.tokenizeVenmoAccount(with:completion:)",
+    "BTApplePayClient.tokenizeApplePay(payment:completion:)",
+    "BTThreeDSecureClient.start(with:completion:)",
+    "BTLocalPaymentClient.start(with:completion:)",
+    "BTSEPADirectDebitClient.tokenize(_:completion:)",
+    "BTDataCollector.collectDeviceData(completion:)",
+    "BTShopperInsightsClientV2.generateCustomerRecommendations(request:sessionID:)",
+    "BTAmericanExpressClient.getRewardsBalance(forNonce:currencyISOCode:completion:)",
+    "BTPayPalMessagingView",
+    "PayPalButton(authorization:request:color:width:completion:)",
+    "VenmoButton(authorization:universalLink:request:color:width:completion:)",
+    "BTAPIClient(authorization:)"
+  ]
+}

@@ -1,97 +1,70 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Braintree iOS SDK"
+description: "Accept payments in your iOS app with Braintree's modular Swift SDK — supporting credit cards, PayPal, Venmo, Apple Pay, and more."
 ---
 
-## Setting up
+The Braintree iOS SDK is a modular Swift library that enables merchants to accept payments in iOS apps. Pick only the payment modules you need, integrate with your existing checkout flow, and let Braintree handle tokenization and fraud detection.
 
-Get your documentation site up and running in minutes.
+**Current version:** 7.x (Active) — requires iOS 16+, Xcode 16.2+, Swift 5.10+
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get your first payment tokenized in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Add the SDK via SPM, CocoaPods, or Carthage
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Payment Methods" icon="credit-card" href="/payment-methods/credit-cards">
+    Cards, PayPal, Venmo, Apple Pay, and more
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/braintree-core">
+    Full type signatures and method documentation
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Supported payment methods
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="Credit & Debit Cards" icon="credit-card" href="/payment-methods/credit-cards">
+    Tokenize card data securely using GraphQL or REST
+  </Card>
+  <Card title="PayPal" icon="paypal" href="/payment-methods/paypal">
+    Checkout and vault flows with app switch support
+  </Card>
+  <Card title="Venmo" icon="mobile" href="/payment-methods/venmo">
+    Native Venmo app switch integration
+  </Card>
+  <Card title="Apple Pay" icon="apple" href="/payment-methods/apple-pay">
+    PassKit-based Apple Pay tokenization
+  </Card>
+  <Card title="Local Payments" icon="building-columns" href="/payment-methods/local-payments">
+    iDEAL, Bancontact, and other regional methods
+  </Card>
+  <Card title="SEPA Direct Debit" icon="euro-sign" href="/payment-methods/sepa-direct-debit">
+    European bank account payments
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## SDK modules
 
-## Need inspiration?
+The SDK is split into independent modules — include only what you need:
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+| Module | Purpose |
+|---|---|
+| `BraintreeCore` | Networking, configuration, authentication |
+| `BraintreeCard` | Credit/debit card tokenization |
+| `BraintreePayPal` | PayPal checkout and vault |
+| `BraintreeVenmo` | Venmo app switch |
+| `BraintreeApplePay` | Apple Pay integration |
+| `BraintreeThreeDSecure` | 3D Secure authentication |
+| `BraintreeDataCollector` | Device fraud data collection |
+| `BraintreeLocalPayment` | Local/alternative payment methods |
+| `BraintreeSEPADirectDebit` | SEPA bank transfers |
+| `BraintreeShopperInsights` | Shopper enrichment data |
+| `BraintreePayPalMessaging` | Pay Later UI messaging |
+| `BraintreeUIComponents` | Branded PayPal and Venmo buttons |
+| `BraintreeAmericanExpress` | AmEx rewards handling |
+
+<Note>
+`BraintreePayPal` and `BraintreeLocalPayment` both require `BraintreeDataCollector` to be included in your project.
+</Note>

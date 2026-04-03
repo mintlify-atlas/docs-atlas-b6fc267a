@@ -1,0 +1,121 @@
+---
+title: 'BraintreeCore'
+description: 'The foundational module of the Braintree iOS SDK. Provides networking, authorization, configuration, and shared data types used across all other Braintree modules.'
+---
+
+## Overview
+
+`BraintreeCore` is the required base module for every Braintree iOS integration. It manages:
+
+- **Authorization** — validating and encoding tokenization keys and client tokens
+- **Networking** — authenticated HTTP and GraphQL requests to Braintree APIs
+- **Configuration** — fetching and caching merchant gateway configuration
+- **Analytics** — tracking SDK usage events for fraud and diagnostics
+- **Shared types** — payment method nonces, postal addresses, and metadata shared across modules
+
+All other Braintree modules (`BraintreeCard`, `BraintreePayPal`, `BraintreeVenmo`, etc.) depend on `BraintreeCore`.
+
+## Import
+
+```swift
+import BraintreeCore
+```
+
+## Public types
+
+<Columns cols={2}>
+  <Card title="BTAPIClient" icon="network-wired" href="/api/bt-api-client">
+    The primary entry point for the SDK. Manages authorization and performs authenticated API requests.
+  </Card>
+  <Card title="BTPaymentMethodNonce" icon="credit-card" href="/api/bt-payment-method-nonce">
+    Base class for all tokenized payment data returned by the SDK.
+  </Card>
+  <Card title="BTPostalAddress" icon="location-dot" href="/api/bt-payment-method-nonce#btpostaladdress">
+    A generic postal address used in payment method nonces and requests.
+  </Card>
+  <Card title="BTAPIClientError" icon="circle-exclamation" href="/api/bt-api-client#error-handling">
+    Error cases thrown by `BTAPIClient` operations.
+  </Card>
+</Columns>
+
+| Type | Kind | Description |
+|---|---|---|
+| `BTAPIClient` | `class` | Authenticated HTTP client; the SDK's networking layer |
+| `BTPaymentMethodNonce` | `open class` | Base type for all tokenized payment methods |
+| `BTPostalAddress` | `class` | Generic postal/shipping address |
+| `BTClientMetadata` | `class` | Session metadata sent with tokenization requests |
+| `BTConfiguration` | `class` | Cached merchant gateway configuration |
+| `BTAPIClientError` | `enum` | Errors thrown by `BTAPIClient` |
+| `BTHTTPError` | `enum` | Lower-level HTTP transport errors |
+| `BTLogLevel` | `enum` | Log verbosity levels used internally |
+
+## Authorization model
+
+The Braintree iOS SDK supports two authorization strategies. Both are passed as a `String` to `BTAPIClient(authorization:)`, and the SDK automatically detects which type you have provided.
+
+<Tabs>
+  <Tab title="Tokenization key">
+    A static, publishable key tied to your Braintree merchant account. Safe to embed in your app for development and testing. Suitable for client-side-only integrations where you do not need server-side verification before tokenization.
+
+    ```swift
+    let apiClient = BTAPIClient(authorization: "sandbox_abc123_xyz789abcdefg")
+    ```
+
+    Tokenization keys follow the pattern `<environment>_<merchantId>_<key>` (e.g. `sandbox_abc123_xyz789abcdefg`).
+
+    <Warning>
+      Tokenization keys cannot be used to fetch vaulted payment methods. Operations that require a client token will throw `BTAPIClientError.notAuthorized`.
+    </Warning>
+  </Tab>
+  <Tab title="Client token">
+    A short-lived, server-generated token that encodes your merchant credentials and optional customer configuration. Required for operations that access vaulted payment methods or need per-customer control.
+
+    ```swift
+    // Fetch a client token from your server, then initialize:
+    let apiClient = BTAPIClient(authorization: clientTokenFromServer)
+    ```
+
+    <Tip>
+      Always generate client tokens on your server using a Braintree server SDK. Never embed client token generation logic in the iOS app.
+    </Tip>
+  </Tab>
+</Tabs>
+
+### How to obtain credentials
+
+<Steps>
+  <Step title="Log in to the Braintree Control Panel">
+    Navigate to the [Braintree Control Panel](https://sandbox.braintreegateway.com) (sandbox) or [production Control Panel](https://www.braintreegateway.com).
+  </Step>
+  <Step title="Get a tokenization key">
+    Go to **Account > My User > API Keys, Tokenization Keys, Encryption Keys**, then click **Generate New Tokenization Key**.
+  </Step>
+  <Step title="Generate a client token from your server">
+    Use one of the Braintree server SDKs to call `gateway.clientToken().generate()` and return the resulting string to your iOS app over a secure connection.
+  </Step>
+</Steps>
+
+## Module relationships
+
+```mermaid
+flowchart TD
+    BraintreeCore --> BraintreeCard
+    BraintreeCore --> BraintreePayPal
+    BraintreeCore --> BraintreeVenmo
+    BraintreeCore --> BraintreeApplePay
+    BraintreeCore --> BraintreeThreeDSecure
+    BraintreeCore --> BraintreeSEPADirectDebit
+    BraintreeCore --> BraintreeLocalPayment
+    BraintreeCore --> BraintreeDataCollector
+    BraintreeCore --> BraintreeAmericanExpress
+```
+
+Each module imports `BraintreeCore` for networking, nonce types, and postal address handling. You only need to import the specific modules your integration uses, plus `BraintreeCore`.
+
+## Minimum requirements
+
+| Requirement | Version |
+|---|---|
+| iOS | 16.0 |
+| Swift | 5.10 |
+| Xcode | 16.2 |

@@ -1,0 +1,206 @@
+---
+title: 'Venmo button'
+description: 'A branded SwiftUI Venmo payment button that drives the Venmo app-switch tokenization flow with automatic loading and disabled state management.'
+---
+
+## Overview
+
+`VenmoButton` is a SwiftUI `View` that renders a branded Venmo button and drives the full app-switch tokenization flow when tapped.
+
+The button handles:
+- Showing a spinner while the tokenization request is in progress
+- Disabling itself while loading to prevent duplicate taps
+- Resetting to its default state if the user abandons the Venmo app-switch flow and returns to the foreground
+
+## Imports
+
+```swift
+import BraintreeUIComponents
+import BraintreeVenmo
+```
+
+## Initialization
+
+```swift
+VenmoButton(
+    authorization: "your-client-token-or-tokenization-key",
+    universalLink: URL(string: "https://example.com/braintree-payments")!,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .blue,
+    width: 300
+) { nonce, error in
+    if let nonce {
+        // Send nonce.nonce to your server to create a transaction
+    } else if let error {
+        // Handle the error
+    }
+}
+```
+
+## Parameters
+
+<ParamField path="authorization" type="String" required>
+  A valid Braintree client token or tokenization key.
+</ParamField>
+
+<ParamField path="universalLink" type="URL" required>
+  The HTTPS URL the Venmo app redirects to after user authentication completes. This URL must be a valid HTTPS URL dedicated to Braintree app-switch returns and must be allow-listed in your Braintree Control Panel.
+</ParamField>
+
+<ParamField path="request" type="BTVenmoRequest" required>
+  The Venmo request object describing the payment method usage (e.g., `.singleUse` or `.multiUse`).
+</ParamField>
+
+<ParamField path="color" type="VenmoButtonColor">
+  The button color. Defaults to `.blue`. See [button colors](#button-colors) below.
+</ParamField>
+
+<ParamField path="width" type="CGFloat">
+  The width of the button in points. Clamped to a minimum of **131** and a maximum of **300**. Defaults to `300`.
+</ParamField>
+
+<ParamField path="completion" type="(BTVenmoAccountNonce?, Error?) -> Void" required>
+  Called on the main thread after the tokenization attempt completes. Exactly one of `nonce` or `error` will be non-nil.
+</ParamField>
+
+## Completion handler
+
+```swift
+{ nonce, error in
+    if let nonce {
+        // nonce.nonce — the payment method nonce string to send to your server
+        // nonce.username — the Venmo username (if available)
+        print("Venmo nonce: \(nonce.nonce)")
+    } else if let error {
+        print("Venmo error: \(error.localizedDescription)")
+    }
+}
+```
+
+<Note>
+  The button resets its loading state automatically before invoking the completion handler, so you do not need to manage the loading state yourself.
+</Note>
+
+## Button colors
+
+`VenmoButtonColor` controls the button background and logo tint.
+
+| Case | Background | Logo | Outline |
+|------|-----------|------|---------|
+| `.blue` (default) | `#008CFF` | White Venmo logo | None |
+| `.black` | Black | White Venmo logo | None |
+| `.white` | White | Blue Venmo logo | 1 pt black border |
+
+```swift
+// Blue (default)
+VenmoButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .blue
+) { nonce, error in }
+
+// Black
+VenmoButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .black
+) { nonce, error in }
+
+// White
+VenmoButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .white
+) { nonce, error in }
+```
+
+## Universal link requirement
+
+The `universalLink` parameter is required for the Venmo app-switch return flow. After the user authenticates in the Venmo app, Venmo redirects back to your app using this URL.
+
+<Warning>
+  The `universalLink` URL must be a valid HTTPS URL and must be allow-listed in your Braintree Control Panel before it can be used for Venmo app-switch returns.
+</Warning>
+
+<Steps>
+  <Step title="Create a universal link URL">
+    Choose a dedicated HTTPS URL on your domain for Braintree redirects, for example: `https://example.com/braintree-payments`.
+  </Step>
+  <Step title="Allow-list the URL in Braintree Control Panel">
+    Add the URL to the allowed return URLs for your Braintree merchant account.
+  </Step>
+  <Step title="Configure Apple App Site Association">
+    Set up your `apple-app-site-association` file to route the URL back to your app. See [Apple's documentation](https://developer.apple.com/documentation/xcode/supporting-associated-domains) for details.
+  </Step>
+  <Step title="Pass the URL to VenmoButton">
+    Provide the URL as the `universalLink` parameter when creating `VenmoButton`.
+  </Step>
+</Steps>
+
+## SwiftUI embedding
+
+`VenmoButton` is a plain SwiftUI `View`. Embed it inside any container.
+
+```swift
+import SwiftUI
+import BraintreeUIComponents
+import BraintreeVenmo
+
+struct CheckoutView: View {
+    let authorization = "your-client-token-or-tokenization-key"
+    // swiftlint:disable:next force_unwrapping
+    let universalLink = URL(string: "https://example.com/braintree-payments")!
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Pay with Venmo")
+                .font(.headline)
+
+            VenmoButton(
+                authorization: authorization,
+                universalLink: universalLink,
+                request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+                color: .blue,
+                width: 300
+            ) { nonce, error in
+                if let nonce {
+                    submitNonceToServer(nonce.nonce)
+                } else if let error {
+                    showError(error)
+                }
+            }
+        }
+        .padding()
+    }
+
+    func submitNonceToServer(_ nonce: String) { /* ... */ }
+    func showError(_ error: Error) { /* ... */ }
+}
+```
+
+## Width
+
+The `width` parameter is clamped between `131` and `300` points regardless of the value you pass.
+
+```swift
+// Respects maximum width — clamped to 300
+VenmoButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .black,
+    width: 350   // clamped to 300
+) { nonce, error in }
+
+// Respects minimum width — clamped to 131
+VenmoButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTVenmoRequest(paymentMethodUsage: .singleUse),
+    color: .white,
+    width: 1   // clamped to 131
+) { nonce, error in }
+```

@@ -1,0 +1,204 @@
+---
+title: 'Migrating to v7'
+description: 'Step-by-step guide for upgrading the Braintree iOS SDK from v6 to v7, covering all modules and breaking changes.'
+---
+
+This guide covers the breaking changes introduced in Braintree iOS SDK v7 and how to update each module in your integration.
+
+See the [CHANGELOG](https://github.com/braintree/braintree_ios/blob/main/CHANGELOG.md) for a complete list of changes.
+
+## Minimum requirements
+
+v7 raises the minimum requirements across the board:
+
+| Requirement | v6 | v7 |
+|---|---|---|
+| iOS deployment target | iOS 14+ | **iOS 16+** |
+| Xcode | 15+ | **Xcode 16.2+** |
+| Swift | 5.9+ | **Swift 5.10+** |
+
+## What changed
+
+The primary change in v7 is that **all client initializers now accept an `authorization` string directly**, replacing the previous pattern of constructing a `BTAPIClient` separately and passing it in. In addition, request and model objects across every module have moved to initializer-only property access, removing support for dot-syntax mutation after construction.
+
+<Warning>
+  The `BraintreePayPalNativeCheckout` module has been **removed entirely** in v7. Remove it from your integration and switch to the standard [PayPal web flow](https://developer.paypal.com/braintree/docs/guides/paypal/overview/ios/v6).
+</Warning>
+
+## Module-by-module changes
+
+<AccordionGroup>
+  <Accordion title="Card">
+    `BTCard` now requires all properties to be set through the initializer. Dot-syntax mutation after construction is no longer supported.
+
+    Update the `BTCardClient` initializer:
+
+    ```diff
+    - var cardClient = BTCardClient(apiClient: apiClient)
+    + var cardClient = BTCardClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+
+    <Note>
+      `BTCardRequest` has been removed. Pass a `BTCard` instance directly to `tokenize(_:)`.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Venmo">
+    All properties on `BTVenmoRequest` and `BTVenmoLineItem` must now be set through the initializer.
+
+    The `fallbackToWeb` boolean has been removed from `BTVenmoRequest`. Venmo now automatically falls back to the web flow when the Venmo app is not installed — no configuration required.
+
+    The `BTVenmoClient` initializer now **requires a `universalLink`** for app switching:
+
+    ```swift
+    let venmoClient = BTVenmoClient(
+        authorization: "<CLIENT_AUTHORIZATION>",
+        universalLink: URL(string: "https://merchant-app.com/braintree-payments")!
+    )
+    ```
+
+    Full diff:
+
+    ```diff
+    - var venmoClient = BTVenmoClient(
+    -     apiClient: apiClient,
+    -     universalLink: URL(string: "https://merchant-app.com/braintree-payments")!
+    - )
+    + var venmoClient = BTVenmoClient(
+    +     authorization: "<CLIENT_AUTHORIZATION>",
+    +     universalLink: URL(string: "https://merchant-app.com/braintree-payments")!
+    + )
+    ```
+
+    `BTAppContextSwitcher.sharedInstance.returnURLScheme` has also been removed. Universal links replace the URL scheme return flow.
+  </Accordion>
+
+  <Accordion title="SEPA Direct Debit">
+    All properties on `BTSEPADirectDebitRequest` must now be set through the initializer.
+
+    Update the `BTSEPADirectDebitClient` initializer:
+
+    ```diff
+    - var sepaDirectDebitClient = BTSEPADirectDebitClient(apiClient: apiClient)
+    + var sepaDirectDebitClient = BTSEPADirectDebitClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+  </Accordion>
+
+  <Accordion title="Local Payments">
+    `BTLocalPaymentRequest` now requires all properties to be set through the initializer.
+
+    Update the `BTLocalPaymentClient` initializer:
+
+    ```diff
+    - var localPaymentClient = BTLocalPaymentClient(apiClient: apiClient)
+    + var localPaymentClient = BTLocalPaymentClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+
+    The method `startPaymentFlow(with:completion:)` has been renamed:
+
+    ```diff
+    - localPaymentClient.startPaymentFlow(with: request) { result, error in ... }
+    + localPaymentClient.start(with: request) { result, error in ... }
+    ```
+  </Accordion>
+
+  <Accordion title="3D Secure">
+    All properties on `BTThreeDSecureRequest` must now be set through the initializer. `BTThreeDSecureRequest.amount` is now a `String` (was `Decimal`). The deprecated `cardAddChallenge` property has been removed — use `cardAddChallengeRequested` instead.
+
+    Update the `BTThreeDSecureClient` initializer:
+
+    ```diff
+    - var threeDSecureClient = BTThreeDSecureClient(apiClient: apiClient)
+    + var threeDSecureClient = BTThreeDSecureClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+
+    The method `startPaymentFlow(with:completion:)` has been renamed:
+
+    ```diff
+    - threeDSecureClient.startPaymentFlow(with: request) { result, error in ... }
+    + threeDSecureClient.start(with: request) { result, error in ... }
+    ```
+
+    `AdditionalInformation` has been renamed to `BTThreeDSecureAdditionalInformation`.
+  </Accordion>
+
+  <Accordion title="PayPal">
+    `BTPayPalRequest`, `BTPayPalVaultRequest`, `BTPayPalCheckoutRequest`, and `BTPayPalLineItem` now require all properties to be set through the initializer.
+
+    Update the `BTPayPalClient` initializer:
+
+    ```diff
+    - var payPalClient = BTPayPalClient(apiClient: apiClient)
+    + var payPalClient = BTPayPalClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+
+    ### App switch URL scheme
+
+    The `info.plist` query scheme for PayPal app switching has changed. Update your `Info.plist`:
+
+    ```diff
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+    -  <string>paypal-app-switch-checkout</string>
+    +  <string>paypal</string>
+    </array>
+    ```
+  </Accordion>
+
+  <Accordion title="PayPal Native Checkout">
+    <Warning>
+      The `BraintreePayPalNativeCheckout` module has been **removed** in v7. There is no replacement within this module.
+
+      Remove all imports and usages of `BraintreePayPalNativeCheckout` from your project and migrate to the standard PayPal web integration using `BraintreePayPal`. See the [PayPal web integration guide](https://developer.paypal.com/braintree/docs/guides/paypal/overview/ios/v6) for details.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="American Express">
+    Update the `BTAmericanExpressClient` initializer:
+
+    ```diff
+    - var amexClient = BTAmericanExpressClient(apiClient: apiClient)
+    + var amexClient = BTAmericanExpressClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+  </Accordion>
+
+  <Accordion title="Apple Pay">
+    Update the `BTApplePayClient` initializer:
+
+    ```diff
+    - var applePayClient = BTApplePayClient(apiClient: apiClient)
+    + var applePayClient = BTApplePayClient(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+  </Accordion>
+
+  <Accordion title="Data Collector">
+    Update the `BTDataCollector` initializer:
+
+    ```diff
+    - var dataCollector = BTDataCollector(apiClient: apiClient)
+    + var dataCollector = BTDataCollector(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+  </Accordion>
+
+  <Accordion title="Shopper Insights">
+    Update the `BTShopperInsightsClientV2` initializer:
+
+    ```diff
+    - var shopperInsightsClient = BTShopperInsightsClientV2(apiClient: apiClient, shopperSessionID: shopperSessionID)
+    + var shopperInsightsClient = BTShopperInsightsClientV2(authorization: "<CLIENT_AUTHORIZATION>", shopperSessionID: "<SHOPPER_SESSION_ID>")
+    ```
+  </Accordion>
+
+  <Accordion title="PayPal Messaging View">
+    Update the `BTPayPalMessagingView` initializer:
+
+    ```diff
+    - var paypalMessagingView = BTPayPalMessagingView(apiClient: apiClient)
+    + var paypalMessagingView = BTPayPalMessagingView(authorization: "<CLIENT_AUTHORIZATION>")
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Additional breaking changes in BraintreeCore
+
+The `fetchPaymentMethodNonces` methods and their associated parser have been removed with no replacement. If you were using these methods, transition to storing nonces returned from individual payment method tokenization calls.

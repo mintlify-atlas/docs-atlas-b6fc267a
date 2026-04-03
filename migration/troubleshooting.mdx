@@ -1,0 +1,204 @@
+---
+title: 'Troubleshooting'
+description: 'Solutions to common integration issues with the Braintree iOS SDK, including app switch configuration, missing modules, and network errors.'
+---
+
+<AccordionGroup>
+  <Accordion title="Missing BraintreeDataCollector module">
+    **Symptom**: Build or runtime errors when using `BraintreePayPal` or `BraintreeLocalPayment`, such as missing symbol errors or crashes related to device data collection.
+
+    **Cause**: `BraintreePayPal` and `BraintreeLocalPayment` both require `BraintreeDataCollector` to be included in your project. The module is not automatically pulled in as a transitive dependency in all package managers.
+
+    **Solution**: Explicitly add `BraintreeDataCollector` to your target.
+
+    <Tabs>
+      <Tab title="Swift Package Manager">
+        When adding the Braintree package in Xcode (**File → Swift Packages → Add Package Dependency**), tick the checkbox for **BraintreeDataCollector** in addition to `BraintreePayPal` or `BraintreeLocalPayment`.
+
+        Then import it in any file that uses PayPal or Local Payment:
+
+        ```swift
+        import BraintreeDataCollector
+        import BraintreePayPal
+        ```
+      </Tab>
+      <Tab title="CocoaPods">
+        Add the `DataCollector` subspec to your `Podfile`:
+
+        ```ruby
+        pod 'Braintree'
+        pod 'Braintree/DataCollector'
+        ```
+
+        Then run `pod install`.
+      </Tab>
+    </Tabs>
+  </Accordion>
+
+  <Accordion title="PayPal app switch not working">
+    **Symptom**: Tapping the PayPal button opens the web flow or returns an error instead of switching to the PayPal app.
+
+    **Cause**: The `LSApplicationQueriesSchemes` entry in `Info.plist` is either missing or uses the old v6 scheme name.
+
+    **Solution**:
+
+    <Steps>
+      <Step title="Update Info.plist">
+        Open your app's `Info.plist` and ensure the `LSApplicationQueriesSchemes` array contains `paypal` (not the old `paypal-app-switch-checkout` used in v6):
+
+        ```xml
+        <key>LSApplicationQueriesSchemes</key>
+        <array>
+          <string>paypal</string>
+        </array>
+        ```
+
+        If you are still on v6, use `paypal-app-switch-checkout` instead.
+      </Step>
+      <Step title="Configure a universal link">
+        App switching in v7 also relies on a universal link for the return flow. Pass your universal link when constructing `BTPayPalClient`:
+
+        ```swift
+        let payPalClient = BTPayPalClient(
+            authorization: "<CLIENT_AUTHORIZATION>",
+            universalLink: URL(string: "https://merchant-app.com/braintree-payments")!
+        )
+        ```
+      </Step>
+      <Step title="Register the universal link in your app">
+        In Xcode, add your domain under **Signing & Capabilities → Associated Domains** with the `applinks:` prefix:
+
+        ```
+        applinks:merchant-app.com
+        ```
+
+        Your server must serve an `apple-app-site-association` file at `https://merchant-app.com/.well-known/apple-app-site-association` that includes your app's bundle ID and team ID.
+      </Step>
+    </Steps>
+
+    <Note>
+      If the PayPal app is not installed on the device, the SDK will fall back to an in-app browser session automatically. The app switch only activates when the PayPal app is present and the URL scheme is properly configured.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Venmo app switch not returning to the app">
+    **Symptom**: The app switches to Venmo successfully but does not return to your app after the user completes or cancels the flow.
+
+    **Cause**: `BTVenmoClient` requires a universal link to handle the return navigation. Without it the SDK cannot redirect back.
+
+    **Solution**:
+
+    <Steps>
+      <Step title="Pass a universalLink to BTVenmoClient">
+        The `universalLink` parameter is required in v7:
+
+        ```swift
+        let venmoClient = BTVenmoClient(
+            authorization: "<CLIENT_AUTHORIZATION>",
+            universalLink: URL(string: "https://merchant-app.com/braintree-payments")!
+        )
+        ```
+      </Step>
+      <Step title="Configure Associated Domains">
+        Add your domain to **Signing & Capabilities → Associated Domains** in Xcode:
+
+        ```
+        applinks:merchant-app.com
+        ```
+
+        Your server must serve an `apple-app-site-association` file that includes your app.
+      </Step>
+      <Step title="Handle the incoming universal link">
+        In your `SceneDelegate` or `AppDelegate`, forward universal links to the SDK:
+
+        ```swift
+        func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+            if let url = userActivity.webpageURL {
+                BTAppContextSwitcher.sharedInstance.handleOpen(url)
+            }
+        }
+        ```
+      </Step>
+    </Steps>
+
+    <Note>
+      The `returnURLScheme` property on `BTAppContextSwitcher` was removed in v7. Universal links are now the only supported return mechanism for Venmo.
+    </Note>
+  </Accordion>
+
+  <Accordion title="3D Secure challenge not triggering">
+    **Symptom**: Payments that should present a 3D Secure challenge complete without one, or the `BTThreeDSecureClient` fails with a framework-not-found error.
+
+    **Cause**: 3D Secure uses the `CardinalMobile.xcframework` binary framework (v2.2.5-9) that ships inside the `Frameworks/` directory of the SDK. If this framework is not embedded in your app target, the challenge flow will not work.
+
+    **Solution**:
+
+    <Steps>
+      <Step title="Verify the framework is embedded">
+        In Xcode, open your app target settings and go to **General → Frameworks, Libraries, and Embedded Content**. Confirm that `CardinalMobile.xcframework` is listed and set to **Embed & Sign**.
+      </Step>
+      <Step title="Swift Package Manager">
+        When you add `BraintreeThreeDSecure` via SPM, Xcode should automatically link `CardinalMobile`. If it does not appear, remove and re-add the package, making sure to tick the `BraintreeThreeDSecure` product.
+      </Step>
+      <Step title="CocoaPods">
+        Include the `ThreeDSecure` subspec:
+
+        ```ruby
+        pod 'Braintree/ThreeDSecure'
+        ```
+
+        Then run `pod install`. CocoaPods handles framework embedding automatically.
+      </Step>
+      <Step title="Check the amount type">
+        In v7, `BTThreeDSecureRequest.amount` is a `String`. Passing a `Decimal` or `NSDecimalNumber` will produce a compile error. Update your request construction:
+
+        ```swift
+        let request = BTThreeDSecureRequest(
+            amount: "10.00",
+            nonce: paymentMethodNonce
+        )
+        ```
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="SSL or network errors on older SDK versions">
+    **Symptom**: Payment requests fail with SSL handshake errors, certificate validation errors, or network timeouts — typically after March 30, 2026.
+
+    **Cause**: The SSL certificates bundled with v5 and early v6 releases expire on March 30, 2026. Requests to Braintree's API will fail after that date on any app using an affected version.
+
+    **Solution**: Upgrade to a version that includes the renewed certificates:
+
+    | SDK version | Minimum safe version |
+    |---|---|
+    | v5.x.x | v5.26.0 or later |
+    | v6.x.x | v6.17.0 or later |
+    | v7.x.x | Any v7 release |
+
+    See [GitHub issue #1277](https://github.com/braintree/braintree_ios/issues/1277) for full details and background.
+
+    <Warning>
+      This is a **hard deadline**. Apps not upgraded by March 30, 2026 will be unable to process payments through the Braintree SDK.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Xcode version requirements">
+    **Symptom**: Build errors such as `'async' in a function that does not support concurrency`, missing Swift language features, or package resolution failures.
+
+    **Cause**: The Braintree iOS SDK v7 requires specific minimum toolchain versions that older Xcode installations do not satisfy.
+
+    **Requirements for v7**:
+
+    | Tool | Minimum version |
+    |---|---|
+    | Xcode | 16.2 |
+    | Swift | 5.10 |
+    | iOS deployment target | 16.0 |
+
+    **Solution**: Update Xcode to 16.2 or later via the Mac App Store or the [Apple Developer downloads page](https://developer.apple.com/download/applications/). After updating, clean your build folder (**Product → Clean Build Folder**) and rebuild.
+
+    <Note>
+      If you cannot update Xcode immediately, consider staying on v6.x.x, which has a lower toolchain requirement. Note that v6.x.x enters its inactive phase in November 2026.
+    </Note>
+  </Accordion>
+</AccordionGroup>

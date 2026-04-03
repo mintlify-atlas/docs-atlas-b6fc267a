@@ -1,0 +1,198 @@
+---
+title: 'BTSEPADirectDebitClient'
+description: 'Tokenize SEPA Direct Debit payment methods using the Braintree iOS SDK.'
+---
+
+`BTSEPADirectDebitClient` initiates a mandate approval flow via `ASWebAuthenticationSession` and returns a `BTSEPADirectDebitNonce` upon successful mandate creation and tokenization.
+
+```swift
+import BraintreeSEPADirectDebit
+```
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### tokenize
+
+Initiates an `ASWebAuthenticationSession` to display a mandate to the user. Upon successful mandate creation, tokenizes the payment method and returns a result.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ request: BTSEPADirectDebitRequest) async throws -> BTSEPADirectDebitNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(
+        _ request: BTSEPADirectDebitRequest,
+        completion: @escaping (BTSEPADirectDebitNonce?, Error?) -> Void
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTSEPADirectDebitRequest" required>
+  A SEPA Direct Debit request object. See [BTSEPADirectDebitRequest](#btsepadirectdebitrequest) below.
+</ParamField>
+
+<ResponseField name="BTSEPADirectDebitNonce" type="object">
+  The tokenized SEPA Direct Debit result. See [BTSEPADirectDebitNonce](#btsepadirectdebitnonce) below.
+</ResponseField>
+
+## BTSEPADirectDebitRequest
+
+Parameters for creating a SEPA Direct Debit tokenization request.
+
+```swift
+public init(
+    accountHolderName: String,
+    iban: String,
+    customerID: String,
+    billingAddress: BTPostalAddress? = nil,
+    mandateType: BTSEPADirectDebitMandateType? = .oneOff,
+    merchantAccountID: String? = nil,
+    locale: String? = nil
+)
+```
+
+<ParamField path="accountHolderName" type="String" required>
+  The account holder name.
+</ParamField>
+
+<ParamField path="iban" type="String" required>
+  The full IBAN (International Bank Account Number).
+</ParamField>
+
+<ParamField path="customerID" type="String" required>
+  The customer ID.
+</ParamField>
+
+<ParamField path="billingAddress" type="BTPostalAddress">
+  The user's billing address.
+</ParamField>
+
+<ParamField path="mandateType" type="BTSEPADirectDebitMandateType" default=".oneOff">
+  The mandate type. Available values:
+
+  - `.oneOff` — A one-time payment mandate.
+  - `.recurrent` — A recurring payment mandate.
+</ParamField>
+
+<ParamField path="merchantAccountID" type="String">
+  A non-default merchant account to use for tokenization.
+</ParamField>
+
+<ParamField path="locale" type="String">
+  A BCP-47 locale code for creating a mandate (e.g., `"en-US"`, `"de-DE"`). See the PayPal locale code reference for possible values.
+</ParamField>
+
+## BTSEPADirectDebitNonce
+
+A payment method nonce representing a SEPA Direct Debit payment.
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce, a safe string to send to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string describing the payment method type (`"SEPADebit"`).
+</ResponseField>
+
+<ResponseField name="ibanLastFour" type="String">
+  The last four characters of the IBAN.
+</ResponseField>
+
+<ResponseField name="customerID" type="String">
+  The customer ID associated with this nonce.
+</ResponseField>
+
+<ResponseField name="mandateType" type="BTSEPADirectDebitMandateType">
+  The mandate type associated with this nonce (`.oneOff` or `.recurrent`).
+</ResponseField>
+
+## Error handling
+
+`BTSEPADirectDebitClient` throws `BTSEPADirectDebitError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.webFlowCanceled` | 1 | SEPA Direct Debit flow was canceled by the user. |
+| `.resultURLInvalid` | 2 | The URL returned from the web flow was invalid. |
+| `.resultReturnedNil` | 3 | The create mandate request returned nil with no error. |
+| `.approvalURLInvalid` | 4 | The approval URL is invalid. |
+| `.authenticationResultNil` | 5 | The web authentication session returned nil with no error. |
+| `.noBodyReturned` | 6 | No body was returned from the API. |
+| `.failedToCreateNonce` | 7 | Unable to create `BTSEPADirectDebitNonce`. |
+| `.deallocated` | 8 | `BTSEPADirectDebitClient` was deallocated. |
+
+Error domain: `com.braintreepayments.SEPADirectDebitErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeSEPADirectDebit
+    import BraintreeCore
+
+    let sepaClient = BTSEPADirectDebitClient(authorization: "CLIENT_TOKEN")
+
+    let billingAddress = BTPostalAddress()
+    billingAddress.streetAddress = "Hauptstrasse 1"
+    billingAddress.locality = "Berlin"
+    billingAddress.countryCodeAlpha2 = "DE"
+    billingAddress.postalCode = "10115"
+
+    let request = BTSEPADirectDebitRequest(
+        accountHolderName: "Max Mustermann",
+        iban: "DE89370400440532013000",
+        customerID: "customer-123",
+        billingAddress: billingAddress,
+        mandateType: .recurrent
+    )
+
+    do {
+        let nonce = try await sepaClient.tokenize(request)
+        // Send nonce.nonce to your server
+        print("Nonce: \(nonce.nonce)")
+        print("IBAN last four: \(nonce.ibanLastFour ?? "")")
+    } catch {
+        print("SEPA tokenization failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeSEPADirectDebit
+
+    let sepaClient = BTSEPADirectDebitClient(authorization: "CLIENT_TOKEN")
+
+    let request = BTSEPADirectDebitRequest(
+        accountHolderName: "Max Mustermann",
+        iban: "DE89370400440532013000",
+        customerID: "customer-123",
+        mandateType: .oneOff
+    )
+
+    sepaClient.tokenize(request) { nonce, error in
+        if let error {
+            print("SEPA tokenization failed: \(error.localizedDescription)")
+            return
+        }
+        // Send nonce?.nonce to your server
+        print("Nonce: \(nonce?.nonce ?? "")")
+    }
+    ```
+  </Tab>
+</Tabs>

@@ -1,0 +1,236 @@
+---
+title: '3D Secure'
+description: 'Add 3D Secure authentication to card payments to shift fraud liability to card issuers.'
+---
+
+3D Secure (3DS) is an additional authentication step that verifies a cardholder's identity at the time of payment. A successful 3DS flow shifts fraud-related chargeback liability from your business to the card issuer.
+
+<Note>
+3D Secure v1 is deprecated and no longer supported. The Braintree iOS SDK implements 3DS version 2 only, powered by the **Cardinal Mobile SDK** binary framework bundled in `Frameworks/`.
+</Note>
+
+## Prerequisites
+
+Add `BraintreeThreeDSecure` to your target. The module has a transitive dependency on `CardinalMobile.xcframework` — no additional setup is required when using Swift Package Manager or CocoaPods.
+
+```swift
+import BraintreeThreeDSecure
+```
+
+## Full 3DS flow
+
+<Steps>
+  <Step title="Build the request">
+    Create a `BTThreeDSecureRequest` with the card nonce and transaction amount. Both fields are required.
+
+    ```swift
+    let request = BTThreeDSecureRequest(
+        amount: "10.00",
+        nonce: cardNonce,          // nonce returned after card tokenization
+        email: "buyer@example.com",
+        billingAddress: BTThreeDSecurePostalAddress(
+            givenName: "Jane",
+            surname: "Doe",
+            streetAddress: "555 Smith St",
+            locality: "Chicago",
+            region: "IL",
+            postalCode: "12345",
+            countryCodeAlpha2: "US"
+        )
+    )
+
+    // Assign your delegate before calling start
+    request.threeDSecureRequestDelegate = self
+    ```
+
+    <Warning>
+    `amount` must not be an empty string, and `threeDSecureRequestDelegate` must be set. Both requirements are validated before the flow begins and will throw `BTThreeDSecureError.configuration` if violated.
+    </Warning>
+  </Step>
+
+  <Step title="Implement BTThreeDSecureRequestDelegate">
+    The delegate receives a callback after the server-side lookup completes but before the challenge UI is presented. Use this hook to update your UI or inspect the lookup result, then call `next()` to continue the flow.
+
+    ```swift
+    extension MyViewController: BTThreeDSecureRequestDelegate {
+        func onLookupComplete(
+            _ request: BTThreeDSecureRequest,
+            lookupResult: BTThreeDSecureResult,
+            next: @escaping () -> Void
+        ) {
+            // Inspect lookupResult.lookup if needed, then proceed
+            next()
+        }
+    }
+    ```
+  </Step>
+
+  <Step title="Start the flow">
+    Initialize `BTThreeDSecureClient` and call `start(_:)`. Use the async/await variant or the completion handler variant.
+
+    <CodeGroup>
+    ```swift async/await
+    let client = BTThreeDSecureClient(authorization: clientToken)
+
+    do {
+        let result = try await client.start(request)
+        // Send result.tokenizedCard?.nonce to your server
+        processResult(result)
+    } catch {
+        handleError(error)
+    }
+    ```
+
+    ```swift completion handler
+    let client = BTThreeDSecureClient(authorization: clientToken)
+
+    client.start(request) { result, error in
+        if let error {
+            self.handleError(error)
+            return
+        }
+        if let result {
+            self.processResult(result)
+        }
+    }
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Check liability shift">
+    After a successful flow, inspect the result to confirm liability shifted to the issuer.
+
+    ```swift
+    func processResult(_ result: BTThreeDSecureResult) {
+        guard let card = result.tokenizedCard else { return }
+
+        if card.threeDSecureInfo.liabilityShifted {
+            // Liability has shifted to the card issuer — send nonce to server
+            createTransaction(nonce: card.nonce)
+        } else if card.threeDSecureInfo.liabilityShiftPossible {
+            // Authentication was attempted but liability did not shift
+            // Decide whether to proceed based on your risk tolerance
+        } else {
+            // Card not enrolled in 3DS; no liability shift
+        }
+    }
+    ```
+  </Step>
+</Steps>
+
+## BTThreeDSecureRequest properties
+
+<AccordionGroup>
+  <Accordion title="Required properties">
+    | Property | Type | Description |
+    |---|---|---|
+    | `amount` | `String` | Transaction amount. Must not be empty. |
+    | `nonce` | `String` | Card nonce from a prior tokenization call. |
+  </Accordion>
+
+  <Accordion title="Shopper identity">
+    | Property | Type | Description |
+    |---|---|---|
+    | `email` | `String?` | Email address used for verification. |
+    | `mobilePhoneNumber` | `String?` | Digits only — no dashes or parentheses. |
+    | `billingAddress` | `BTThreeDSecurePostalAddress?` | Billing address used for verification. |
+  </Accordion>
+
+  <Accordion title="Challenge and exemption controls">
+    | Property | Type | Default | Description |
+    |---|---|---|---|
+    | `challengeRequested` | `Bool` | `false` | Force an authentication challenge when possible. |
+    | `exemptionRequested` | `Bool` | `false` | Request an exemption from the challenge step. |
+    | `requestedExemptionType` | `BTThreeDSecureRequestedExemptionType` | `.unspecified` | The specific exemption type to request. |
+    | `dataOnlyRequested` | `Bool` | `false` | Enable frictionless flow for Mastercard via data-only authentication. |
+    | `cardAddChallengeRequested` | `Bool` | `false` | Request a challenge for card vaulting (do not use for transaction creation). |
+  </Accordion>
+
+  <Accordion title="Additional options">
+    | Property | Type | Default | Description |
+    |---|---|---|---|
+    | `accountType` | `BTThreeDSecureAccountType` | `.unspecified` | Credit or debit account selection. |
+    | `shippingMethod` | `BTThreeDSecureShippingMethod` | `.unspecified` | Shipping method for the transaction. |
+    | `uiType` | `BTThreeDSecureUIType` | `.both` | UI rendering type for the challenge: `.native`, `.html`, or `.both`. |
+    | `renderTypes` | `[BTThreeDSecureRenderType]?` | `nil` | Challenge render types the device supports. Required when `uiType` is `.both` or `.html`. |
+    | `customFields` | `[String: String]?` | `nil` | Custom fields configured in the Control Panel for rules evaluation. |
+    | `v2UICustomization` | `BTThreeDSecureV2UICustomization?` | `nil` | Visual customization for 3DS2 challenge screens. |
+    | `requestorAppURL` | `String?` | `nil` | App URL for out-of-band authentication callbacks. |
+  </Accordion>
+</AccordionGroup>
+
+## BTThreeDSecureResult
+
+| Property | Type | Description |
+|---|---|---|
+| `tokenizedCard` | `BTCardNonce?` | The nonce to send to your server. Contains `threeDSecureInfo` with liability shift details. |
+| `lookup` | `BTThreeDSecureLookup?` | Raw lookup result including `requiresUserAuthentication` and `threeDSecureVersion`. |
+| `errorMessage` | `String?` | Populated when the flow fails with a server-side error message. |
+
+## Error handling
+
+`BTThreeDSecureClient` throws `BTThreeDSecureError` values. Handle them in your `catch` block:
+
+```swift
+do {
+    let result = try await client.start(request)
+    processResult(result)
+} catch BTThreeDSecureError.canceled {
+    // User dismissed the 3DS challenge — do not retry automatically
+} catch BTThreeDSecureError.configuration(let message) {
+    // Missing or invalid configuration — check delegate and amount
+    print("Configuration error:", message)
+} catch BTThreeDSecureError.failedLookup(let info) {
+    // Server-side lookup failed — display error and allow retry
+    print("Lookup failed:", info)
+} catch BTThreeDSecureError.failedAuthentication(let message) {
+    // Authentication step failed — allow retry
+    print("Authentication failed:", message)
+} catch {
+    // Unknown or network error
+    print("Unexpected error:", error)
+}
+```
+
+<AccordionGroup>
+  <Accordion title="All error cases">
+    | Case | Code | Description |
+    |---|---|---|
+    | `.unknown` | 0 | An unknown error occurred. |
+    | `.failedLookup` | 1 | Server-side lookup failed; retry is safe. |
+    | `.failedAuthentication` | 2 | User-facing authentication failed; retry is safe. |
+    | `.configuration` | 3 | Missing or invalid configuration (e.g., no delegate, empty amount). |
+    | `.noBodyReturned` | 4 | API returned no body. |
+    | `.canceled` | 5 | User canceled the challenge. Do not retry automatically. |
+    | `.invalidAPIClient` | 6 | The `BTAPIClient` was invalid or missing. |
+    | `.jsonSerializationFailure` | 7 | Request serialization failed. |
+    | `.deallocated` | 8 | `BTThreeDSecureClient` was deallocated during the flow. |
+    | `.exceededTimeoutLimit` | 9 | User exceeded the idle timeout limit. |
+
+    Error domain: `com.braintreepayments.BTThreeDSecureFlowErrorDomain`
+  </Accordion>
+</AccordionGroup>
+
+## Server-side lookup (advanced)
+
+For integrations that perform the 3DS lookup on your server rather than the SDK, use the two-step `prepareLookup` + `initializeChallenge` path.
+
+```swift
+// Step 1: generate the client payload and send it to your server
+let payload = try await client.prepareLookup(request)
+let lookupResponse = try await yourServer.performLookup(payload: payload)
+
+// Step 2: initialize the challenge using the server response
+let result = try await client.initializeChallenge(
+    lookupResponse: lookupResponse,
+    request: request
+)
+```
+
+<Note>
+Most integrations do not need the server-side lookup path. Use `start(_:)` for standard client-side 3DS.
+</Note>
+
+## Cardinal Mobile SDK dependency
+
+`BraintreeThreeDSecure` depends on `CardinalMobile.xcframework` (v2.2.5-9), which is vendored inside the repository under `Frameworks/`. Do not update this framework independently — it must match the certified version tested with the SDK. The framework is declared as a binary target in `Package.swift` and as a vendored framework in `Braintree.podspec`.

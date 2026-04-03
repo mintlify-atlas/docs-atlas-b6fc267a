@@ -1,0 +1,135 @@
+---
+title: 'Data Collector'
+description: 'Collect device data for fraud detection and send it alongside transactions.'
+---
+
+`BTDataCollector` gathers device fingerprint data using the **PPRiskMagnes** framework. Passing device data with transactions improves fraud detection accuracy on the Braintree server.
+
+<Note>
+`BraintreeDataCollector` is a required dependency of `BraintreePayPal` and `BraintreeLocalPayment`. If you use either of those modules, you already have this module in your project.
+</Note>
+
+```swift
+import BraintreeDataCollector
+```
+
+## Initialization
+
+```swift
+let dataCollector = BTDataCollector(authorization: clientTokenOrTokenizationKey)
+```
+
+## Collecting device data
+
+Call `collectDeviceData` as early as possible in your app session — ideally at app launch or when the customer begins checkout. The method returns a JSON string that you pass to your server with the transaction.
+
+<Tabs>
+  <Tab title="Async/await">
+    ```swift
+    do {
+        let deviceData = try await dataCollector.collectDeviceData()
+        // Pass deviceData to your server when creating a transaction
+    } catch {
+        print("Device data collection failed:", error)
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    dataCollector.collectDeviceData { deviceData, error in
+        if let error {
+            print("Device data collection failed:", error)
+            return
+        }
+        // Pass deviceData to your server when creating a transaction
+        if let deviceData {
+            self.submitTransaction(deviceData: deviceData)
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+The returned string is a JSON object containing a `correlation_id`:
+
+```json
+{"correlation_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+```
+
+Pass this string as the `deviceData` parameter when creating transactions through the Braintree server SDK (e.g., `Transaction.sale`).
+
+## High-coverage collection (v7.4+)
+
+For markets where maximum device signal coverage is required (such as Predictions), use `collectDeviceDataOnSuccess`. This method uses an additional submission flow and only returns on a confirmed success. **Retry on failure** is recommended.
+
+<Tabs>
+  <Tab title="Async/await">
+    ```swift
+    do {
+        let deviceData = try await dataCollector.collectDeviceDataOnSuccess(riskCorrelationID: optionalID)
+        submitTransaction(deviceData: deviceData)
+    } catch BTDataCollectorError.callbackSubmitTimeout {
+        // Timed out — retry before proceeding
+    } catch {
+        // Other failure — retry recommended
+        print("Collection failed:", error)
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    dataCollector.collectDeviceDataOnSuccess(riskCorrelationID: optionalID) { deviceData, error in
+        if let error {
+            // Retry on any error — including timeout
+            print("Collection failed:", error)
+            return
+        }
+        if let deviceData {
+            self.submitTransaction(deviceData: deviceData)
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField body="riskCorrelationID" type="String?" optional>
+  An optional identifier to associate with this device data collection session. Must be 10–32 characters if provided.
+</ParamField>
+
+<Warning>
+When using `collectDeviceDataOnSuccess`, only proceed if the call succeeds. In cases of failure or timeout, retry the call before creating a transaction — this ensures maximum fraud signal coverage.
+</Warning>
+
+## Sending device data to your server
+
+Include the device data string in every transaction call that supports it:
+
+```swift
+// Example server-side call (pseudocode)
+Transaction.sale({
+    amount: "10.00",
+    paymentMethodNonce: nonce,
+    deviceData: deviceDataString,   // the string from BTDataCollector
+    options: { submitForSettlement: true }
+})
+```
+
+Device data is also accepted by PayPal, Venmo, and Local Payment Methods calls on the server.
+
+## Error reference
+
+`BTDataCollector` throws `BTDataCollectorError` values.
+
+| Case | Code | Description |
+|---|---|---|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.jsonSerializationFailure` | 1 | Device data could not be serialized to JSON. |
+| `.encodingFailure` | 2 | Device data string could not be UTF-8 encoded. |
+| `.callbackSubmitError` | 3 | Magnes SDK failed to submit device data (`collectDeviceDataOnSuccess` only). |
+| `.callbackSubmitTimeout` | 4 | Magnes SDK timed out during submission (`collectDeviceDataOnSuccess` only). |
+
+Error domain: `com.braintreepayments.BTDataCollectorErrorDomain`
+
+## PPRiskMagnes dependency
+
+`BTDataCollector` uses `PPRiskMagnes.xcframework` (v5.6.0), which is vendored in the repository under `Frameworks/`. Do not update this framework independently — it must match the version certified with the SDK.

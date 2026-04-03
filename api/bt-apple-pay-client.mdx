@@ -1,0 +1,186 @@
+---
+title: 'BTApplePayClient'
+description: 'Process Apple Pay payments using the Braintree iOS SDK.'
+---
+
+`BTApplePayClient` checks Apple Pay availability, creates a pre-filled `PKPaymentRequest`, and tokenizes `PKPayment` objects returned from `PKPaymentAuthorizationViewController`.
+
+```swift
+import BraintreeApplePay
+import PassKit
+```
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### isApplePaySupported
+
+Checks if Apple Pay is configured and available for the current merchant account and device.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func isApplePaySupported() async -> Bool
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func isApplePaySupported(completion: @escaping (Bool) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ResponseField name="Bool" type="boolean" required>
+  `true` if Apple Pay is supported for the merchant and device.
+</ResponseField>
+
+### makePaymentRequest
+
+Creates a `PKPaymentRequest` pre-populated with values from your Braintree Apple Pay configuration. The following fields are set automatically: `countryCode`, `currencyCode`, `merchantIdentifier`, and `supportedNetworks`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func makePaymentRequest() async throws -> PKPaymentRequest
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func makePaymentRequest(completion: @escaping (PKPaymentRequest?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ResponseField name="PKPaymentRequest" type="object" required>
+  A payment request with Braintree Apple Pay configuration pre-filled. Add your `paymentSummaryItems` before presenting it.
+</ResponseField>
+
+### tokenize
+
+Tokenizes a `PKPayment` and returns a `BTApplePayCardNonce`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ payment: PKPayment) async throws -> BTApplePayCardNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(_ payment: PKPayment, completion: @escaping (BTApplePayCardNonce?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="payment" type="PKPayment" required>
+  A `PKPayment` instance typically obtained from `PKPaymentAuthorizationViewControllerDelegate` or `PKPaymentAuthorizationControllerDelegate`.
+</ParamField>
+
+<ResponseField name="BTApplePayCardNonce" type="object">
+  The tokenized Apple Pay card result. See [BTApplePayCardNonce](#btapplepaycardnonce) below.
+</ResponseField>
+
+## BTApplePayCardNonce
+
+Contains information about a tokenized Apple Pay card.
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce, a safe string to send to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string describing the card type (e.g., `"ApplePayCard"`).
+</ResponseField>
+
+<ResponseField name="binData" type="BTBinData" required>
+  BIN data for the card number associated with this nonce.
+</ResponseField>
+
+<ResponseField name="isDeviceToken" type="Bool" required>
+  Indicates whether this is a device-specific account number (DPAN, `true`) or a merchant/cloud token (MPAN, `false`). Available on iOS 16+.
+</ResponseField>
+
+## Error handling
+
+`BTApplePayClient` throws `BTApplePayError` values on failure. Common errors include `.unsupported` when Apple Pay is not enabled for the merchant, and `.noApplePayCardsReturned` when the gateway response contained no cards.
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeApplePay
+    import PassKit
+
+    let applePayClient = BTApplePayClient(authorization: "CLIENT_TOKEN")
+
+    // Check support
+    let isSupported = await applePayClient.isApplePaySupported()
+    guard isSupported else { return }
+
+    // Create payment request
+    do {
+        let paymentRequest = try await applePayClient.makePaymentRequest()
+        paymentRequest.paymentSummaryItems = [
+            PKPaymentSummaryItem(label: "My Company", amount: NSDecimalNumber(string: "10.00"))
+        ]
+
+        // Present PKPaymentAuthorizationController, then in the delegate:
+        // func paymentAuthorizationController(
+        //     _ controller: PKPaymentAuthorizationController,
+        //     didAuthorizePayment payment: PKPayment,
+        //     handler completion: @escaping (PKPaymentAuthorizationResult) -> Void
+        // ) {
+        //     Task {
+        //         do {
+        //             let nonce = try await applePayClient.tokenize(payment)
+        //             // Send nonce.nonce to your server
+        //             completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
+        //         } catch {
+        //             completion(PKPaymentAuthorizationResult(status: .failure, errors: [error]))
+        //         }
+        //     }
+        // }
+    } catch {
+        print("Failed to create payment request: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeApplePay
+    import PassKit
+
+    let applePayClient = BTApplePayClient(authorization: "CLIENT_TOKEN")
+
+    applePayClient.isApplePaySupported { isSupported in
+        guard isSupported else { return }
+
+        applePayClient.makePaymentRequest { paymentRequest, error in
+            guard let paymentRequest, error == nil else { return }
+
+            paymentRequest.paymentSummaryItems = [
+                PKPaymentSummaryItem(label: "My Company", amount: NSDecimalNumber(string: "10.00"))
+            ]
+
+            // Present PKPaymentAuthorizationViewController
+            // Then in didAuthorizePayment:
+            // applePayClient.tokenize(payment) { nonce, error in
+            //     if let nonce {
+            //         // Send nonce.nonce to your server
+            //     }
+            // }
+        }
+    }
+    ```
+  </Tab>
+</Tabs>

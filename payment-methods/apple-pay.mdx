@@ -1,0 +1,217 @@
+---
+title: 'Apple Pay'
+description: 'Accept Apple Pay payments by tokenizing a PKPayment with BTApplePayClient to receive a nonce for your server.'
+---
+
+The `BraintreeApplePay` module bridges Apple's PassKit framework and Braintree's tokenization API. You use `BTApplePayClient` to obtain a pre-configured `PKPaymentRequest`, present the system payment sheet, and then tokenize the resulting `PKPayment`.
+
+## Installation
+
+```swift
+import BraintreeApplePay
+import PassKit
+```
+
+<Note>
+  You must link the **PassKit** framework in your target and enable the **Apple Pay** capability in Xcode.
+</Note>
+
+## Checking support
+
+Before presenting the Apple Pay button, verify that Apple Pay is available on the current device and merchant account:
+
+<CodeGroup>
+
+```swift async/await
+let applePayClient = BTApplePayClient(authorization: "YOUR_CLIENT_TOKEN")
+
+let supported = await applePayClient.isApplePaySupported()
+guard supported else {
+    // Hide or disable your Apple Pay button
+    return
+}
+```
+
+```swift completion handler
+let applePayClient = BTApplePayClient(authorization: "YOUR_CLIENT_TOKEN")
+
+applePayClient.isApplePaySupported { isSupported in
+    guard isSupported else {
+        // Hide or disable your Apple Pay button
+        return
+    }
+    // Show Apple Pay button
+}
+```
+
+</CodeGroup>
+
+`isApplePaySupported()` checks both `configuration.isApplePayEnabled` (merchant setting) and `configuration.canMakeApplePayPayments` (device capability). It returns `false` if the configuration fetch fails.
+
+## Building a PKPaymentRequest
+
+Use `BTApplePayClient.makePaymentRequest()` to get a `PKPaymentRequest` pre-populated from your Braintree Apple Pay configuration. It sets `countryCode`, `currencyCode`, `merchantIdentifier`, and `supportedNetworks`.
+
+<CodeGroup>
+
+```swift async/await
+do {
+    let paymentRequest = try await applePayClient.makePaymentRequest()
+
+    // Customize the request
+    paymentRequest.paymentSummaryItems = [
+        PKPaymentSummaryItem(label: "Total", amount: NSDecimalNumber(string: "14.99"))
+    ]
+
+    // Present the payment sheet
+    let controller = PKPaymentAuthorizationController(paymentRequest: paymentRequest)
+    controller.delegate = self
+    await controller.present()
+} catch {
+    print("Failed to create payment request:", error.localizedDescription)
+}
+```
+
+```swift completion handler
+applePayClient.makePaymentRequest { paymentRequest, error in
+    if let error {
+        print("Failed to create payment request:", error.localizedDescription)
+        return
+    }
+    guard let paymentRequest else { return }
+
+    paymentRequest.paymentSummaryItems = [
+        PKPaymentSummaryItem(label: "Total", amount: NSDecimalNumber(string: "14.99"))
+    ]
+
+    let controller = PKPaymentAuthorizationController(paymentRequest: paymentRequest)
+    controller.delegate = self
+    controller.present(completion: nil)
+}
+```
+
+</CodeGroup>
+
+## Tokenizing a PKPayment
+
+After the customer authorizes the payment, tokenize the `PKPayment` in your `PKPaymentAuthorizationControllerDelegate` callback:
+
+<Steps>
+  <Step title="Receive the PKPayment from PassKit">
+
+    Implement `PKPaymentAuthorizationControllerDelegate`:
+
+    ```swift
+    extension YourViewController: PKPaymentAuthorizationControllerDelegate {
+        func paymentAuthorizationController(
+            _ controller: PKPaymentAuthorizationController,
+            didAuthorizePayment payment: PKPayment,
+            handler completion: @escaping (PKPaymentAuthorizationResult) -> Void
+        ) {
+            Task {
+                do {
+                    let nonce = try await applePayClient.tokenize(payment)
+                    // Send nonce.nonce to your server
+                    print("Nonce:", nonce.nonce)
+                    completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
+                } catch {
+                    print("Tokenization failed:", error.localizedDescription)
+                    completion(PKPaymentAuthorizationResult(status: .failure, errors: [error]))
+                }
+            }
+        }
+
+        func paymentAuthorizationControllerDidFinish(_ controller: PKPaymentAuthorizationController) {
+            controller.dismiss()
+        }
+    }
+    ```
+
+  </Step>
+  <Step title="Send the nonce to your server">
+    Forward `nonce.nonce` to your server-side integration and use it to complete the transaction via the Braintree server SDK.
+  </Step>
+</Steps>
+
+### Completion handler variant
+
+```swift
+applePayClient.tokenize(payment) { applePayNonce, error in
+    if let error {
+        print("Tokenization failed:", error.localizedDescription)
+        completion(PKPaymentAuthorizationResult(status: .failure, errors: [error]))
+        return
+    }
+    guard let applePayNonce else { return }
+    // Send applePayNonce.nonce to your server
+    completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
+}
+```
+
+## BTApplePayCardNonce properties
+
+<ResponseField name="nonce" type="String">
+  The payment method nonce. Send this to your server.
+</ResponseField>
+
+<ResponseField name="isDeviceToken" type="Bool">
+  `true` if the token is a Device Primary Account Number (DPAN); `false` if it is a Merchant/Cloud Token (MPAN). Available on iOS 16+.
+</ResponseField>
+
+<ResponseField name="binData" type="BTBinData">
+  Extended BIN data for the underlying card.
+</ResponseField>
+
+## Complete example
+
+```swift
+import BraintreeApplePay
+import PassKit
+
+class CheckoutViewController: UIViewController {
+
+    let applePayClient = BTApplePayClient(authorization: "YOUR_CLIENT_TOKEN")
+
+    func showApplePayButton() async {
+        let supported = await applePayClient.isApplePaySupported()
+        guard supported else { return }
+        // Add PKPaymentButton to the view
+    }
+
+    func startApplePay() async {
+        do {
+            let paymentRequest = try await applePayClient.makePaymentRequest()
+            paymentRequest.paymentSummaryItems = [
+                PKPaymentSummaryItem(label: "Your App", amount: NSDecimalNumber(string: "9.99"))
+            ]
+            let controller = PKPaymentAuthorizationController(paymentRequest: paymentRequest)
+            controller.delegate = self
+            await controller.present()
+        } catch {
+            print("Error:", error.localizedDescription)
+        }
+    }
+}
+
+extension CheckoutViewController: PKPaymentAuthorizationControllerDelegate {
+    func paymentAuthorizationController(
+        _ controller: PKPaymentAuthorizationController,
+        didAuthorizePayment payment: PKPayment,
+        handler completion: @escaping (PKPaymentAuthorizationResult) -> Void
+    ) {
+        Task {
+            do {
+                let nonce = try await applePayClient.tokenize(payment)
+                // Send nonce.nonce to server
+                completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
+            } catch {
+                completion(PKPaymentAuthorizationResult(status: .failure, errors: [error]))
+            }
+        }
+    }
+
+    func paymentAuthorizationControllerDidFinish(_ controller: PKPaymentAuthorizationController) {
+        controller.dismiss()
+    }
+}
+```

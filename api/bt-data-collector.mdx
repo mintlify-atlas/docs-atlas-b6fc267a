@@ -1,0 +1,179 @@
+---
+title: 'BTDataCollector'
+description: "Collect device data for fraud detection using Braintree's advanced fraud protection solution."
+---
+
+`BTDataCollector` collects device fingerprint data to include with server-side transaction calls. Pass the returned device data string to your server when creating a transaction to improve fraud detection accuracy.
+
+```swift
+import BraintreeDataCollector
+```
+
+<Note>
+  Call `collectDeviceData` as early as possible, ideally at app launch or when the customer initiates checkout.
+</Note>
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### collectDeviceData
+
+Collects device data based on your merchant configuration and returns a device data string to include in server-side calls such as `Transaction.sale`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func collectDeviceData() async throws -> String
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func collectDeviceData(_ completion: @escaping (String?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ResponseField name="String" type="string" required>
+  A JSON-encoded device data string to pass to your server (e.g., `{"correlation_id":"..."}`).
+</ResponseField>
+
+### collectDeviceDataOnSuccess
+
+Use this method in markets where high coverage of device data is needed (e.g., Predictions Market). Actively submits device data to PayPal's risk service and only succeeds when the submission completes. Retrying on failure is recommended.
+
+Available since v7.4.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func collectDeviceDataOnSuccess(riskCorrelationID: String? = nil) async throws -> String
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func collectDeviceDataOnSuccess(
+        riskCorrelationID: String? = nil,
+        _ completion: @escaping (String?, Error?) -> Void
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="riskCorrelationID" type="String">
+  An optional risk correlation ID to associate with this device data collection.
+</ParamField>
+
+<ResponseField name="String" type="string" required>
+  A JSON-encoded device data string to pass to your server or use in client-side requests such as PayPal, Venmo, or Local Payment Methods.
+</ResponseField>
+
+<Warning>
+  When using `collectDeviceDataOnSuccess`, only proceed if a success is returned. Retry on error to ensure adequate coverage.
+</Warning>
+
+### clientMetadataID
+
+Returns a raw client metadata ID. Use this only when you need a pairing ID to associate with a specific context (e.g., within `BTPayPalCheckoutRequest.riskCorrelationID`). Prefer `collectDeviceData` for transaction device data.
+
+```swift
+public func clientMetadataID(_ pairingID: String?) -> String
+```
+
+<ParamField path="pairingID" type="String">
+  A pairing ID to associate with this client metadata ID. Must be 10–32 characters long, or `nil`.
+</ParamField>
+
+<ResponseField name="String" type="string" required>
+  A client metadata ID string.
+</ResponseField>
+
+## Error handling
+
+`BTDataCollector` throws `BTDataCollectorError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.jsonSerializationFailure` | 1 | The request could not be serialized. |
+| `.encodingFailure` | 2 | The device data could not be encoded. |
+| `.callbackSubmitError` | 3 | The Magnes SDK failed to submit device data. |
+| `.callbackSubmitTimeout` | 4 | The Magnes SDK timed out while submitting device data. |
+
+Error domain: `com.braintreepayments.BTDataCollectorErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="collectDeviceData (async/await)">
+    ```swift
+    import BraintreeDataCollector
+
+    let dataCollector = BTDataCollector(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    do {
+        let deviceData = try await dataCollector.collectDeviceData()
+        // Include deviceData in your server-side transaction call
+        print("Device data: \(deviceData)")
+    } catch {
+        print("Device data collection failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="collectDeviceData (completion)">
+    ```swift
+    import BraintreeDataCollector
+
+    let dataCollector = BTDataCollector(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    dataCollector.collectDeviceData { deviceData, error in
+        if let error {
+            print("Device data collection failed: \(error.localizedDescription)")
+            return
+        }
+        // Include deviceData in your server-side transaction call
+        print("Device data: \(deviceData ?? "")")
+    }
+    ```
+  </Tab>
+  <Tab title="collectDeviceDataOnSuccess (async/await)">
+    ```swift
+    import BraintreeDataCollector
+
+    let dataCollector = BTDataCollector(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    do {
+        let deviceData = try await dataCollector.collectDeviceDataOnSuccess()
+        // Include deviceData in your server-side transaction call
+        print("Device data: \(deviceData)")
+    } catch {
+        // Retry is recommended on failure
+        print("Device data submission failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="collectDeviceDataOnSuccess (completion)">
+    ```swift
+    import BraintreeDataCollector
+
+    let dataCollector = BTDataCollector(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    dataCollector.collectDeviceDataOnSuccess { deviceData, error in
+        if let error {
+            // Retry is recommended on failure
+            print("Device data submission failed: \(error.localizedDescription)")
+            return
+        }
+        print("Device data: \(deviceData ?? "")")
+    }
+    ```
+  </Tab>
+</Tabs>

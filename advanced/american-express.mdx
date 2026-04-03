@@ -1,0 +1,142 @@
+---
+title: 'American Express'
+description: 'Look up American Express rewards balances and display them at checkout.'
+---
+
+`BraintreeAmericanExpress` lets you retrieve the rewards points balance for an American Express card before completing a transaction. Displaying this at checkout can increase conversion for AmEx cardholders.
+
+```swift
+import BraintreeAmericanExpress
+```
+
+## Use case
+
+After a customer tokenizes their American Express card, look up their rewards balance and display it at checkout — for example: "Pay with 12,450 Membership Rewards points."
+
+## Initialization
+
+```swift
+let amexClient = BTAmericanExpressClient(authorization: clientTokenOrTokenizationKey)
+```
+
+## Fetching the rewards balance
+
+Pass the card nonce and the transaction currency code to `getRewardsBalance`. The nonce must represent an American Express card.
+
+<Tabs>
+  <Tab title="Async/await">
+    ```swift
+    do {
+        let balance = try await amexClient.getRewardsBalance(
+            forNonce: cardNonce,
+            currencyISOCode: "USD"
+        )
+        displayRewardsBalance(balance)
+    } catch {
+        handleError(error)
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    amexClient.getRewardsBalance(forNonce: cardNonce, currencyISOCode: "USD") { balance, error in
+        if let error {
+            self.handleError(error)
+            return
+        }
+        if let balance {
+            self.displayRewardsBalance(balance)
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## BTAmericanExpressRewardsBalance
+
+A successful call returns a `BTAmericanExpressRewardsBalance` object. All properties are optional — check for `errorCode` and `errorMessage` to detect ineligible or insufficient-points scenarios without a thrown error.
+
+```swift
+func displayRewardsBalance(_ balance: BTAmericanExpressRewardsBalance) {
+    if let errorCode = balance.errorCode, let errorMessage = balance.errorMessage {
+        // Card is ineligible or has insufficient points
+        print("Rewards error \(errorCode): \(errorMessage)")
+        return
+    }
+
+    if let amount = balance.rewardsAmount, let unit = balance.rewardsUnit {
+        print("Available: \(amount) \(unit)")
+    }
+
+    if let currencyAmount = balance.currencyAmount, let isoCode = balance.currencyIsoCode {
+        print("Equivalent value: \(currencyAmount) \(isoCode)")
+    }
+}
+```
+
+### Properties
+
+<ResponseField name="rewardsAmount" type="String?">
+  The number of rewards points available (e.g., `"12450"`).
+</ResponseField>
+
+<ResponseField name="rewardsUnit" type="String?">
+  The rewards unit label (e.g., `"Points"`, `"Miles"`).
+</ResponseField>
+
+<ResponseField name="currencyAmount" type="String?">
+  The monetary value equivalent of the rewards balance.
+</ResponseField>
+
+<ResponseField name="currencyIsoCode" type="String?">
+  The ISO currency code for `currencyAmount` (e.g., `"USD"`).
+</ResponseField>
+
+<ResponseField name="conversionRate" type="String?">
+  The conversion rate between rewards points and currency.
+</ResponseField>
+
+<ResponseField name="requestID" type="String?">
+  The request ID assigned by Braintree for this lookup — useful for support inquiries.
+</ResponseField>
+
+<ResponseField name="errorCode" type="String?">
+  Populated when the card is ineligible or has insufficient points. Does not cause a thrown error.
+</ResponseField>
+
+<ResponseField name="errorMessage" type="String?">
+  A human-readable description of the eligibility error.
+</ResponseField>
+
+## Error handling
+
+`BTAmericanExpressClient` throws `BTAmericanExpressError` values when the API call itself fails (as opposed to ineligibility, which is surfaced through `errorCode`/`errorMessage` on the balance object).
+
+```swift
+do {
+    let balance = try await amexClient.getRewardsBalance(
+        forNonce: cardNonce,
+        currencyISOCode: "USD"
+    )
+    displayRewardsBalance(balance)
+} catch BTAmericanExpressError.noRewardsData {
+    // API returned a response with no rewards data — contact support
+} catch BTAmericanExpressError.unknown {
+    // Unexpected failure
+} catch {
+    // Network or other error
+    print("Error:", error)
+}
+```
+
+| Case | Code | Description |
+|---|---|---|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.noRewardsData` | 1 | The API returned a response with missing rewards data. |
+| `.deallocated` | 2 | `BTAmericanExpressClient` was deallocated during the request. |
+
+Error domain: `com.braintreepayments.BTAmericanExpressErrorDomain`
+
+<Tip>
+An ineligible card or a card with insufficient points does **not** throw an error — the call succeeds but `balance.errorCode` and `balance.errorMessage` are populated. Always check those fields before displaying rewards information.
+</Tip>

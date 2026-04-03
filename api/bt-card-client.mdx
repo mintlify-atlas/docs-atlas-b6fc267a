@@ -1,0 +1,280 @@
+---
+title: 'BTCardClient'
+description: 'Tokenize credit and debit cards using the Braintree iOS SDK.'
+---
+
+`BTCardClient` tokenizes raw card data collected from your customer and returns a `BTCardNonce` safe to send to your server.
+
+```swift
+import BraintreeCard
+```
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### tokenize
+
+Tokenizes a card and returns a `BTCardNonce`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ card: BTCard) async throws -> BTCardNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(_ card: BTCard, completion: @escaping (BTCardNonce?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="card" type="BTCard" required>
+  The card data to tokenize.
+</ParamField>
+
+<ResponseField name="BTCardNonce" type="object">
+  The tokenized card result. See [BTCardNonce](#btcardnonce) below.
+</ResponseField>
+
+## BTCard
+
+The card tokenization request containing raw card data.
+
+```swift
+public init(
+    number: String,
+    expirationMonth: String,
+    expirationYear: String,
+    cvv: String,
+    postalCode: String? = nil,
+    cardholderName: String? = nil,
+    firstName: String? = nil,
+    lastName: String? = nil,
+    company: String? = nil,
+    streetAddress: String? = nil,
+    extendedAddress: String? = nil,
+    locality: String? = nil,
+    region: String? = nil,
+    countryName: String? = nil,
+    countryCodeAlpha2: String? = nil,
+    countryCodeAlpha3: String? = nil,
+    countryCodeNumeric: String? = nil,
+    shouldValidate: Bool = false,
+    authenticationInsightRequested: Bool = false,
+    merchantAccountID: String? = nil
+)
+```
+
+<ParamField path="number" type="String" required>
+  The card number.
+</ParamField>
+
+<ParamField path="expirationMonth" type="String" required>
+  The expiration month as a one or two-digit number on the Gregorian calendar.
+</ParamField>
+
+<ParamField path="expirationYear" type="String" required>
+  The expiration year as a two or four-digit number on the Gregorian calendar.
+</ParamField>
+
+<ParamField path="cvv" type="String" required>
+  The card verification code (like CVV or CID).
+</ParamField>
+
+<ParamField path="postalCode" type="String">
+  The postal code associated with the card's billing address.
+</ParamField>
+
+<ParamField path="cardholderName" type="String">
+  The cardholder's name.
+</ParamField>
+
+<ParamField path="firstName" type="String">
+  First name on the card.
+</ParamField>
+
+<ParamField path="lastName" type="String">
+  Last name on the card.
+</ParamField>
+
+<ParamField path="company" type="String">
+  Company name associated with the card.
+</ParamField>
+
+<ParamField path="streetAddress" type="String">
+  The street address associated with the card's billing address.
+</ParamField>
+
+<ParamField path="extendedAddress" type="String">
+  The extended address associated with the card's billing address.
+</ParamField>
+
+<ParamField path="locality" type="String">
+  The city associated with the card's billing address.
+</ParamField>
+
+<ParamField path="region" type="String">
+  Either a two-letter state code (for the US), or an ISO-3166-2 country subdivision code of up to three letters.
+</ParamField>
+
+<ParamField path="countryName" type="String">
+  The country name associated with the card's billing address.
+</ParamField>
+
+<ParamField path="countryCodeAlpha2" type="String">
+  The ISO 3166-1 alpha-2 country code specified in the card's billing address.
+</ParamField>
+
+<ParamField path="countryCodeAlpha3" type="String">
+  The ISO 3166-1 alpha-3 country code specified in the card's billing address.
+</ParamField>
+
+<ParamField path="countryCodeNumeric" type="String">
+  The ISO 3166-1 numeric country code specified in the card's billing address.
+</ParamField>
+
+<ParamField path="shouldValidate" type="Bool" default="false">
+  Controls whether or not to return validations and/or verification results.
+
+  <Warning>
+    Enabling client-side validation may cause certain tokenize card requests to add the card to the vault.
+  </Warning>
+</ParamField>
+
+<ParamField path="authenticationInsightRequested" type="Bool" default="false">
+  If `true`, authentication insight is requested. A `merchantAccountID` must also be provided.
+</ParamField>
+
+<ParamField path="merchantAccountID" type="String">
+  The merchant account ID. Required when `authenticationInsightRequested` is `true`.
+</ParamField>
+
+<Note>
+  Use `BTCard(cvv:)` as a convenience initializer when creating a CVV-only nonce to verify a card already stored in your Vault.
+</Note>
+
+## BTCardNonce
+
+Contains information about a tokenized card.
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce, a safe string to send to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string describing the payment method type (e.g., `"Visa"`, `"MasterCard"`).
+</ResponseField>
+
+<ResponseField name="cardNetwork" type="BTCardNetwork" required>
+  The card network enum value (e.g., `.visa`, `.masterCard`, `.AMEX`).
+</ResponseField>
+
+<ResponseField name="lastTwo" type="String">
+  The last two digits of the card number.
+</ResponseField>
+
+<ResponseField name="lastFour" type="String">
+  The last four digits of the card number.
+</ResponseField>
+
+<ResponseField name="expirationMonth" type="String">
+  The expiration month of the card.
+</ResponseField>
+
+<ResponseField name="expirationYear" type="String">
+  The expiration year of the card.
+</ResponseField>
+
+<ResponseField name="cardholderName" type="String">
+  The name of the cardholder.
+</ResponseField>
+
+<ResponseField name="bin" type="String">
+  The BIN number of the card.
+</ResponseField>
+
+<ResponseField name="binData" type="BTBinData" required>
+  BIN data for the card number associated with this nonce.
+</ResponseField>
+
+<ResponseField name="threeDSecureInfo" type="BTThreeDSecureInfo" required>
+  3D Secure info for the card number associated with this nonce.
+</ResponseField>
+
+<ResponseField name="authenticationInsight" type="BTAuthenticationInsight">
+  Details about the regulatory environment and applicable customer authentication regulation for a potential transaction. Only present when `authenticationInsightRequested` was `true`.
+</ResponseField>
+
+## Error handling
+
+`BTCardClient` throws `BTCardError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.integration` | 1 | SDK is integrated incorrectly. `merchantAccountID` is required when `authenticationInsightRequested` is `true`. |
+| `.customerInputInvalid([String: Any])` | 2 | The customer provided invalid input. |
+| `.cardAlreadyExists([String: Any])` | 3 | Card already exists as a saved payment method. |
+| `.fetchConfigurationFailed` | 4 | Failed to fetch Braintree configuration. |
+
+Error domain: `com.braintreepayments.BTCardClientErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeCard
+
+    let cardClient = BTCardClient(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    let card = BTCard(
+        number: "4111111111111111",
+        expirationMonth: "12",
+        expirationYear: "2025",
+        cvv: "123"
+    )
+
+    do {
+        let cardNonce = try await cardClient.tokenize(card)
+        // Send cardNonce.nonce to your server
+        print("Nonce: \(cardNonce.nonce)")
+    } catch {
+        print("Tokenization failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeCard
+
+    let cardClient = BTCardClient(authorization: "CLIENT_TOKEN_OR_TOKENIZATION_KEY")
+
+    let card = BTCard(
+        number: "4111111111111111",
+        expirationMonth: "12",
+        expirationYear: "2025",
+        cvv: "123"
+    )
+
+    cardClient.tokenize(card) { cardNonce, error in
+        if let error {
+            print("Tokenization failed: \(error.localizedDescription)")
+            return
+        }
+        // Send cardNonce?.nonce to your server
+        print("Nonce: \(cardNonce?.nonce ?? "")")
+    }
+    ```
+  </Tab>
+</Tabs>

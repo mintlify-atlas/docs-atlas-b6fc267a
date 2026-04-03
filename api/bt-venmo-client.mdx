@@ -1,0 +1,243 @@
+---
+title: 'BTVenmoClient'
+description: 'Tokenize Venmo accounts via app switch in the Braintree iOS SDK.'
+---
+
+`BTVenmoClient` initiates Venmo login via app switch and returns a `BTVenmoAccountNonce` on success.
+
+```swift
+import BraintreeVenmo
+```
+
+## Initialization
+
+```swift
+public init(authorization: String, universalLink: URL)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+<ParamField path="universalLink" type="URL" required>
+  The URL for the Venmo app to redirect to after user authentication completes. Must be a valid HTTPS URL dedicated to Braintree app switch returns.
+</ParamField>
+
+<Note>
+  `universalLink` is required. The URL must be allow-listed for Braintree app switch returns and properly configured in your app.
+</Note>
+
+## Methods
+
+### tokenize
+
+Initiates Venmo login via app switch. Returns a `BTVenmoAccountNonce` when successful.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ request: BTVenmoRequest) async throws -> BTVenmoAccountNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(_ request: BTVenmoRequest, completion: @escaping (BTVenmoAccountNonce?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTVenmoRequest" required>
+  A Venmo request object. See [BTVenmoRequest](#btvenmorequest) below.
+</ParamField>
+
+<ResponseField name="BTVenmoAccountNonce" type="object">
+  The tokenized Venmo account result. See [BTVenmoAccountNonce](#btvenmoaccountnonce) below.
+</ResponseField>
+
+### openVenmoAppPageInAppStore
+
+Switches to the App Store to download the Venmo application.
+
+```swift
+public func openVenmoAppPageInAppStore()
+```
+
+## BTVenmoRequest
+
+A request object that configures the Venmo payment flow.
+
+```swift
+public init(
+    paymentMethodUsage: BTVenmoPaymentMethodUsage,
+    profileID: String? = nil,
+    vault: Bool = false,
+    displayName: String? = nil,
+    collectCustomerBillingAddress: Bool = false,
+    collectCustomerShippingAddress: Bool = false,
+    isFinalAmount: Bool = false,
+    subTotalAmount: String? = nil,
+    discountAmount: String? = nil,
+    taxAmount: String? = nil,
+    shippingAmount: String? = nil,
+    totalAmount: String? = nil,
+    lineItems: [BTVenmoLineItem]? = [],
+    riskCorrelationID: String? = nil
+)
+```
+
+<ParamField path="paymentMethodUsage" type="BTVenmoPaymentMethodUsage" required>
+  Determines the usage type of a tokenized Venmo account.
+
+  - `.multiUse` — The Venmo payment will be authorized for future payments and can be vaulted.
+  - `.singleUse` — The Venmo payment will be authorized for a one-time payment and cannot be vaulted.
+</ParamField>
+
+<ParamField path="profileID" type="String">
+  The Venmo profile ID to use during payment authorization. Customers will see the business name and logo associated with this profile. Find profile IDs in the Braintree Control Panel. Defaults to the default Venmo profile.
+</ParamField>
+
+<ParamField path="vault" type="Bool" default="false">
+  Whether to automatically vault the Venmo account on the client. Requires a client token created with a customer ID and `paymentMethodUsage` set to `.multiUse`.
+</ParamField>
+
+<ParamField path="displayName" type="String">
+  The business name displayed in the Venmo app payment approval screen. Only used by merchants onboarded as PayFast channel partners.
+</ParamField>
+
+<ParamField path="collectCustomerBillingAddress" type="Bool" default="false">
+  Whether the customer's billing address should be collected and displayed on the Venmo paysheet.
+</ParamField>
+
+<ParamField path="collectCustomerShippingAddress" type="Bool" default="false">
+  Whether the customer's shipping address should be collected and displayed on the Venmo paysheet.
+</ParamField>
+
+<ParamField path="isFinalAmount" type="Bool" default="false">
+  Indicates whether the purchase amount is the final amount. Removes "subject to change" notice in the Venmo app paysheet UI.
+</ParamField>
+
+<ParamField path="totalAmount" type="String">
+  The grand total amount to display on the paysheet.
+</ParamField>
+
+<ParamField path="subTotalAmount" type="String">
+  The subtotal amount, excluding taxes, discounts, and shipping. Requires `totalAmount` to be set.
+</ParamField>
+
+<ParamField path="discountAmount" type="String">
+  The total discount amount. Requires `totalAmount` to be set.
+</ParamField>
+
+<ParamField path="taxAmount" type="String">
+  The total tax amount. Requires `totalAmount` to be set.
+</ParamField>
+
+<ParamField path="shippingAmount" type="String">
+  The shipping amount. Requires `totalAmount` to be set.
+</ParamField>
+
+<ParamField path="lineItems" type="[BTVenmoLineItem]">
+  The line items for this transaction. Up to 249 items. Requires `totalAmount` to be set.
+</ParamField>
+
+<ParamField path="riskCorrelationID" type="String">
+  A unique identifier used to correlate risk information for this payment. Must be unique for each payment attempt.
+</ParamField>
+
+## BTVenmoAccountNonce
+
+Contains information about a tokenized Venmo account.
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce, a safe string to send to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string describing the payment method type (`"Venmo"`).
+</ResponseField>
+
+<ResponseField name="username" type="String">
+  The Venmo username associated with the account.
+</ResponseField>
+
+<ResponseField name="email" type="String">
+  The email associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="firstName" type="String">
+  The first name associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="lastName" type="String">
+  The last name associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="phoneNumber" type="String">
+  The phone number associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="externalID" type="String">
+  The external ID associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress">
+  The primary billing address associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="shippingAddress" type="BTPostalAddress">
+  The primary shipping address associated with the Venmo account.
+</ResponseField>
+
+## Error handling
+
+`BTVenmoClient` throws `BTVenmoError` values on failure. If the user cancels the flow, the error code will be `.canceled`.
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeVenmo
+
+    guard let universalLink = URL(string: "https://example.com/braintree-payments") else { return }
+
+    let venmoClient = BTVenmoClient(
+        authorization: "CLIENT_TOKEN",
+        universalLink: universalLink
+    )
+
+    let request = BTVenmoRequest(paymentMethodUsage: .singleUse)
+
+    do {
+        let nonce = try await venmoClient.tokenize(request)
+        // Send nonce.nonce to your server
+        print("Venmo username: \(nonce.username ?? "")")
+        print("Nonce: \(nonce.nonce)")
+    } catch {
+        print("Venmo tokenization failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeVenmo
+
+    guard let universalLink = URL(string: "https://example.com/braintree-payments") else { return }
+
+    let venmoClient = BTVenmoClient(
+        authorization: "CLIENT_TOKEN",
+        universalLink: universalLink
+    )
+
+    let request = BTVenmoRequest(paymentMethodUsage: .singleUse)
+
+    venmoClient.tokenize(request) { nonce, error in
+        if let error {
+            print("Venmo tokenization failed: \(error.localizedDescription)")
+            return
+        }
+        print("Nonce: \(nonce?.nonce ?? "")")
+    }
+    ```
+  </Tab>
+</Tabs>

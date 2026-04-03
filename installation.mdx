@@ -1,0 +1,211 @@
+---
+title: "Installation"
+description: "Add the Braintree iOS SDK to your Xcode project using Swift Package Manager, CocoaPods, or Carthage."
+---
+
+## Requirements
+
+| Requirement | Minimum version |
+|---|---|
+| iOS deployment target | 16.0 |
+| Xcode | 16.2 |
+| Swift | 5.10 |
+
+## Choose an installation method
+
+<Tabs>
+
+<Tab title="Swift Package Manager">
+
+Swift Package Manager (SPM) is the recommended installation method. It is built into Xcode and requires no additional tooling.
+
+### Add the package
+
+1. In Xcode, go to **File > Add Package Dependencies**.
+2. Enter the repository URL:
+   ```
+   https://github.com/braintree/braintree_ios
+   ```
+3. Choose a version rule (recommended: **Up to Next Major Version** from `7.0.0`).
+4. Tick the checkboxes for the specific modules your app needs, then click **Add Package**.
+
+Xcode automatically links your selected modules as frameworks under **General > Frameworks, Libraries, and Embedded Content**.
+
+### Import the modules
+
+Add import statements at the top of each Swift file that uses the SDK:
+
+```swift
+import BraintreeCore
+import BraintreeCard
+import BraintreePayPal
+import BraintreeApplePay
+```
+
+### Update the package
+
+To update to the latest package versions, go to **File > Packages > Update to Latest Package Versions**.
+
+</Tab>
+
+<Tab title="CocoaPods">
+
+[CocoaPods](https://cocoapods.org) 1.x or higher is required.
+
+### Configure your Podfile
+
+The default `pod 'Braintree'` installs `Core`, `Card`, and `PayPal`. Add subspecs for any additional modules you need:
+
+```ruby
+# Podfile
+
+target 'YourApp' do
+  use_frameworks!
+
+  # Includes BraintreeCore, BraintreeCard, and BraintreePayPal
+  pod 'Braintree'
+
+  # Optional subspecs — add only what you need
+  pod 'Braintree/DataCollector'
+  pod 'Braintree/Venmo'
+  pod 'Braintree/ApplePay'
+  pod 'Braintree/ThreeDSecure'
+  pod 'Braintree/AmericanExpress'
+  pod 'Braintree/LocalPayment'
+  pod 'Braintree/SEPADirectDebit'
+  pod 'Braintree/ShopperInsights'
+  pod 'Braintree/PayPalMessaging'
+  pod 'Braintree/UIComponents'
+end
+```
+
+### Install
+
+```bash
+pod install
+```
+
+Open the generated `.xcworkspace` file (not `.xcodeproj`) to build your project.
+
+### Update
+
+```bash
+# Update all pods
+pod update
+
+# Update a specific pod
+pod update Braintree
+```
+
+</Tab>
+
+<Tab title="Carthage">
+
+[Carthage](https://github.com/Carthage/Carthage) 0.38.0 or higher is required. Carthage support is provided on a best-effort basis — migrating to SPM is recommended for long-term stability.
+
+### Configure your Cartfile
+
+```ruby
+# Cartfile
+github "braintree/braintree_ios"
+```
+
+### Fetch and build
+
+Run `carthage update` with the `--use-xcframeworks` flag, which is required for Braintree 6.0.0+:
+
+```bash
+carthage update --use-xcframeworks
+```
+
+### Add frameworks to your target
+
+Follow the [Carthage guide for adding frameworks to an application](https://github.com/Carthage/Carthage#adding-frameworks-to-an-application) to link the built `.xcframework` bundles to your app target.
+
+### Update
+
+```bash
+carthage update --use-xcframeworks
+```
+
+<Warning>
+  Long-term Carthage support is not guaranteed. If Carthage is a concern for your project, please comment on the [GitHub Discussion](https://github.com/braintree/braintree_ios/discussions/705). Migrating to SPM is strongly encouraged.
+</Warning>
+
+</Tab>
+
+</Tabs>
+
+## Available modules
+
+Include only the modules your app needs. Every module depends on `BraintreeCore`, which is always required.
+
+| Module | Pod subspec | Purpose |
+|---|---|---|
+| `BraintreeCore` | `Braintree/Core` | Core networking, configuration, and authentication. Required by all other modules. |
+| `BraintreeCard` | `Braintree/Card` | Credit and debit card tokenization. |
+| `BraintreePayPal` | `Braintree/PayPal` | PayPal checkout and vault flows. |
+| `BraintreeVenmo` | `Braintree/Venmo` | Venmo app switch integration. |
+| `BraintreeApplePay` | `Braintree/ApplePay` | Apple Pay via PassKit. |
+| `BraintreeThreeDSecure` | `Braintree/ThreeDSecure` | 3D Secure authentication via Cardinal Mobile SDK. |
+| `BraintreeDataCollector` | `Braintree/DataCollector` | Device fingerprinting for fraud detection. |
+| `BraintreeLocalPayment` | `Braintree/LocalPayment` | Local and alternative payment methods (iDEAL, Bancontact, etc.). |
+| `BraintreeSEPADirectDebit` | `Braintree/SEPADirectDebit` | SEPA Direct Debit payments. |
+| `BraintreeShopperInsights` | `Braintree/ShopperInsights` | Shopper enrichment data. |
+| `BraintreePayPalMessaging` | `Braintree/PayPalMessaging` | Pay Later and installment offer messaging UI. |
+| `BraintreeUIComponents` | `Braintree/UIComponents` | Branded PayPal and Venmo payment buttons. |
+| `BraintreeAmericanExpress` | `Braintree/AmericanExpress` | American Express rewards and card handling. |
+
+<Note>
+  `BraintreePayPal` and `BraintreeLocalPayment` both require `BraintreeDataCollector`. When using SPM, the library products automatically bundle the `PPRiskMagnes` dependency. When using CocoaPods, `DataCollector` is automatically pulled in as a transitive dependency of `PayPal` and `LocalPayment` — no extra step is needed.
+</Note>
+
+## Module dependency graph
+
+Some modules have dependencies on other Braintree modules:
+
+<CodeGroup>
+
+```swift SPM dependency inclusions
+// BraintreeDataCollector bundles PPRiskMagnes
+.library(name: "BraintreeDataCollector", targets: ["BraintreeDataCollector", "PPRiskMagnes"])
+
+// BraintreePayPal bundles PPRiskMagnes
+.library(name: "BraintreePayPal", targets: ["BraintreePayPal", "PPRiskMagnes"])
+
+// BraintreeLocalPayment bundles PPRiskMagnes
+.library(name: "BraintreeLocalPayment", targets: ["BraintreeLocalPayment", "PPRiskMagnes"])
+
+// BraintreeThreeDSecure bundles CardinalMobile and PPRiskMagnes
+.library(name: "BraintreeThreeDSecure", targets: ["BraintreeThreeDSecure", "CardinalMobile", "PPRiskMagnes"])
+```
+
+```ruby CocoaPods subspec dependencies
+# BraintreePayPal depends on DataCollector
+pod 'Braintree/PayPal'       # automatically includes Braintree/DataCollector
+
+# BraintreeLocalPayment depends on DataCollector
+pod 'Braintree/LocalPayment' # automatically includes Braintree/DataCollector
+
+# BraintreeThreeDSecure depends on Card
+pod 'Braintree/ThreeDSecure' # automatically includes Braintree/Card
+```
+
+</CodeGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Tokenize your first card payment end-to-end
+  </Card>
+  <Card title="Credit cards" icon="credit-card" href="/payment-methods/credit-cards">
+    Full card integration guide with validation and 3DS
+  </Card>
+  <Card title="Data Collector" icon="fingerprint" href="/advanced/data-collector">
+    Required companion module for PayPal and local payments
+  </Card>
+  <Card title="SDK versions" icon="clock-rotate-left" href="/migration/sdk-versions">
+    Supported versions and deprecation timeline
+  </Card>
+</CardGroup>

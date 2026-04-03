@@ -1,0 +1,178 @@
+---
+title: 'SEPA Direct Debit'
+description: 'Collect SEPA Direct Debit mandates and tokenize them with BTSEPADirectDebitClient for recurring or one-off Euro payments.'
+---
+
+The `BraintreeSEPADirectDebit` module lets customers authorize a SEPA Direct Debit mandate via a web-based flow. The SDK presents the mandate in an `ASWebAuthenticationSession`, handles the customer's approval, and returns a `BTSEPADirectDebitNonce` you can use to create a transaction on your server.
+
+## Installation
+
+```swift
+import BraintreeSEPADirectDebit
+```
+
+## How it works
+
+<Steps>
+  <Step title="Build a BTSEPADirectDebitRequest">
+    Collect the customer's IBAN and account holder name, then construct a `BTSEPADirectDebitRequest`.
+  </Step>
+  <Step title="Call tokenize">
+    `BTSEPADirectDebitClient.tokenize(_:)` calls Braintree to create a mandate, opens a web session for the customer to approve it, and then tokenizes the approved mandate.
+  </Step>
+  <Step title="Send the nonce to your server">
+    Forward the `nonce` from `BTSEPADirectDebitNonce` to your server to create a transaction.
+  </Step>
+</Steps>
+
+## Building a BTSEPADirectDebitRequest
+
+```swift
+let billingAddress = BTPostalAddress()
+billingAddress.streetAddress = "Erika-Mann-Str. 33"
+billingAddress.locality = "Munich"
+billingAddress.postalCode = "80636"
+billingAddress.countryCodeAlpha2 = "DE"
+
+let sepaRequest = BTSEPADirectDebitRequest(
+    accountHolderName: "Erika Mustermann",
+    iban: "DE89370400440532013000",
+    customerID: "customer-123",
+    billingAddress: billingAddress,
+    mandateType: .oneOff
+)
+```
+
+### BTSEPADirectDebitRequest parameters
+
+<ResponseField name="accountHolderName" type="String" required>
+  Full name of the account holder as it appears on the bank account.
+</ResponseField>
+
+<ResponseField name="iban" type="String" required>
+  The customer's full International Bank Account Number (IBAN).
+</ResponseField>
+
+<ResponseField name="customerID" type="String" required>
+  Your identifier for the customer. Used to associate the mandate with a customer in Braintree's Vault.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress?">
+  The customer's billing address associated with the bank account.
+</ResponseField>
+
+<ResponseField name="mandateType" type="BTSEPADirectDebitMandateType?">
+  The type of SEPA mandate:
+  - `.oneOff` — single payment authorization (default).
+  - `.recurrent` — recurring payment authorization for subscriptions.
+</ResponseField>
+
+<ResponseField name="merchantAccountID" type="String?">
+  Non-default merchant account to use for tokenization.
+</ResponseField>
+
+<ResponseField name="locale" type="String?">
+  BCP-47 locale code for the mandate web page (e.g., `"de-DE"`, `"fr-FR"`). See the PayPal locale code reference for supported values.
+</ResponseField>
+
+## Tokenizing
+
+<CodeGroup>
+
+```swift async/await
+let sepaClient = BTSEPADirectDebitClient(authorization: "YOUR_CLIENT_TOKEN")
+
+do {
+    let nonce = try await sepaClient.tokenize(sepaRequest)
+    // Send nonce.nonce to your server
+    print("Nonce:", nonce.nonce)
+    print("IBAN last four:", nonce.ibanLastFour ?? "")
+} catch BTSEPADirectDebitError.webFlowCanceled {
+    // Customer dismissed the mandate web view
+} catch {
+    print("SEPA tokenization failed:", error.localizedDescription)
+}
+```
+
+```swift completion handler
+let sepaClient = BTSEPADirectDebitClient(authorization: "YOUR_CLIENT_TOKEN")
+
+sepaClient.tokenize(sepaRequest) { nonce, error in
+    if let error {
+        print("SEPA tokenization failed:", error.localizedDescription)
+        return
+    }
+    guard let nonce else { return }
+    // Send nonce.nonce to your server
+    print("Nonce:", nonce.nonce)
+    print("IBAN last four:", nonce.ibanLastFour ?? "")
+}
+```
+
+</CodeGroup>
+
+## Mandate web flow
+
+When `tokenize(_:)` is called, the SDK:
+
+1. Calls the Braintree API to create a mandate and receives an `approvalURL`.
+2. If the mandate was already approved (the approval URL is a known sentinel value), it skips the web session and proceeds directly to tokenization.
+3. Otherwise, it opens an `ASWebAuthenticationSession` pointing at the `approvalURL`. The session is configured with `prefersEphemeralWebBrowserSession = true`, so no login prompt appears.
+4. The customer reviews and approves the mandate in the web view.
+5. On successful approval, the SDK tokenizes the mandate and returns a `BTSEPADirectDebitNonce`.
+6. If the customer cancels the web view, the SDK throws `BTSEPADirectDebitError.webFlowCanceled`.
+
+<Note>
+  Because `prefersEphemeralWebBrowserSession` is set to `true`, the SEPA web flow does not share cookies with Safari and will not prompt the customer to allow the in-app browser.
+</Note>
+
+## BTSEPADirectDebitNonce properties
+
+<ResponseField name="nonce" type="String">
+  The payment method nonce. Send this to your server to create a transaction.
+</ResponseField>
+
+<ResponseField name="ibanLastFour" type="String?">
+  The last four characters of the customer's IBAN.
+</ResponseField>
+
+<ResponseField name="customerID" type="String?">
+  The customer ID associated with this mandate.
+</ResponseField>
+
+<ResponseField name="mandateType" type="BTSEPADirectDebitMandateType?">
+  The mandate type — `.oneOff` or `.recurrent` — for this payment method.
+</ResponseField>
+
+## Mandate types
+
+<Tabs>
+  <Tab title="One-off">
+    Use `.oneOff` for single, non-recurring payments. The mandate authorizes exactly one direct debit pull.
+
+    ```swift
+    let request = BTSEPADirectDebitRequest(
+        accountHolderName: "Erika Mustermann",
+        iban: "DE89370400440532013000",
+        customerID: "customer-123",
+        mandateType: .oneOff
+    )
+    ```
+  </Tab>
+  <Tab title="Recurrent">
+    Use `.recurrent` for subscriptions or installment plans. The mandate authorizes future direct debit pulls on a recurring basis.
+
+    ```swift
+    let request = BTSEPADirectDebitRequest(
+        accountHolderName: "Erika Mustermann",
+        iban: "DE89370400440532013000",
+        customerID: "customer-123",
+        mandateType: .recurrent
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+  SEPA Direct Debit is only available for Euro-denominated transactions in the SEPA zone. Verify that your Braintree merchant account is configured for SEPA Direct Debit before going live.
+</Warning>

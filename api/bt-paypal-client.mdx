@@ -1,0 +1,444 @@
+---
+title: 'BTPayPalClient'
+description: 'Tokenize PayPal accounts using the Checkout or Vault flow in the Braintree iOS SDK.'
+---
+
+`BTPayPalClient` initiates a PayPal browser-based authentication flow and returns a `BTPayPalAccountNonce` on success. It supports both the one-time Checkout flow and the recurring Vault flow.
+
+```swift
+import BraintreePayPal
+```
+
+## Initialization
+
+### Standard initializer
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+### App Switch initializer
+
+```swift
+public convenience init(authorization: String, universalLink: URL, fallbackURLScheme: String? = nil)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+<ParamField path="universalLink" type="URL" required>
+  The URL to use for the PayPal App Switch flow. Must be a valid HTTPS URL dedicated to Braintree app switch returns and allow-listed in your Braintree Control Panel.
+</ParamField>
+
+<ParamField path="fallbackURLScheme" type="String">
+  A custom URL scheme to use as a fallback if the universal link fails. Pass only the scheme name without `://` (e.g., `"com.my-app.payments"`). Must be registered in your app's Info.plist and with Braintree.
+</ParamField>
+
+<Warning>
+  The App Switch initializer is for the PayPal App Switch flow, which is currently in beta and may change or be removed in future releases. It only supports the production environment.
+</Warning>
+
+## Methods
+
+### tokenize (Vault)
+
+Tokenizes a PayPal Vault request. Use this for recurring or saved payment method flows.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ request: BTPayPalVaultRequest) async throws -> BTPayPalAccountNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(
+        _ request: BTPayPalVaultRequest,
+        completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTPayPalVaultRequest" required>
+  A vault request object. See [BTPayPalVaultRequest](#btpaypalvaultrequest) below.
+</ParamField>
+
+### tokenize (Checkout)
+
+Tokenizes a PayPal Checkout request. Use this for one-time payments.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func tokenize(_ request: BTPayPalCheckoutRequest) async throws -> BTPayPalAccountNonce
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func tokenize(
+        _ request: BTPayPalCheckoutRequest,
+        completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTPayPalCheckoutRequest" required>
+  A checkout request object. See [BTPayPalCheckoutRequest](#btpaypalcheckoutrequest) below.
+</ParamField>
+
+<ResponseField name="BTPayPalAccountNonce" type="object">
+  The tokenized PayPal account result. See [BTPayPalAccountNonce](#btpaypalaccountnonce) below.
+</ResponseField>
+
+## BTPayPalCheckoutRequest
+
+Options for the PayPal Checkout (one-time payment) flow.
+
+```swift
+public init(
+    amount: String,
+    intent: BTPayPalRequestIntent = .authorize,
+    userAction: BTPayPalRequestUserAction = .none,
+    offerPayLater: Bool = false,
+    amountBreakdown: BTAmountBreakdown? = nil,
+    billingAgreementDescription: String? = nil,
+    contactInformation: BTContactInformation? = nil,
+    contactPreference: BTContactPreference = .none,
+    currencyCode: String? = nil,
+    displayName: String? = nil,
+    enablePayPalAppSwitch: Bool = false,
+    isShippingAddressEditable: Bool = false,
+    isShippingAddressRequired: Bool = false,
+    landingPageType: BTPayPalRequestLandingPageType = .none,
+    lineItems: [BTPayPalLineItem]? = nil,
+    localeCode: BTPayPalLocaleCode = .none,
+    merchantAccountID: String? = nil,
+    recurringBillingDetails: BTPayPalRecurringBillingDetails? = nil,
+    recurringBillingPlanType: BTPayPalRecurringBillingPlanType? = nil,
+    requestBillingAgreement: Bool = false,
+    riskCorrelationID: String? = nil,
+    shippingAddressOverride: BTPostalAddress? = nil,
+    shippingCallbackURL: URL? = nil,
+    shopperSessionID: String? = nil,
+    userAuthenticationEmail: String? = nil,
+    userPhoneNumber: BTPayPalPhoneNumber? = nil,
+    offerCredit: Bool = false
+)
+```
+
+<ParamField path="amount" type="String" required>
+  The payment amount. Must be greater than or equal to zero, may contain up to 2 decimal places separated by `.`, and is limited to 7 digits before the decimal point.
+</ParamField>
+
+<ParamField path="intent" type="BTPayPalRequestIntent" default=".authorize">
+  Payment intent. `.authorize` to capture later, `.sale` for immediate payment, or `.order` to create an order.
+</ParamField>
+
+<ParamField path="userAction" type="BTPayPalRequestUserAction" default=".none">
+  Changes the call-to-action in the PayPal Checkout flow.
+</ParamField>
+
+<ParamField path="offerPayLater" type="Bool" default="false">
+  Offers PayPal Pay Later if the customer qualifies.
+</ParamField>
+
+<ParamField path="offerCredit" type="Bool" default="false">
+  Offers PayPal Credit if the customer qualifies.
+</ParamField>
+
+<ParamField path="currencyCode" type="String">
+  A three-character ISO-4217 currency code. Defaults to the merchant currency code.
+</ParamField>
+
+<ParamField path="lineItems" type="[BTPayPalLineItem]">
+  The line items for this transaction. Can include up to 249 items.
+</ParamField>
+
+<ParamField path="requestBillingAgreement" type="Bool" default="false">
+  If `true`, enables the Checkout with Vault flow where the customer consents to a billing agreement.
+</ParamField>
+
+<ParamField path="shippingAddressOverride" type="BTPostalAddress">
+  A valid shipping address to display in the transaction flow.
+</ParamField>
+
+<ParamField path="shippingCallbackURL" type="URL">
+  Server-side callback URL notified when a customer updates their shipping address or options.
+</ParamField>
+
+<ParamField path="isShippingAddressRequired" type="Bool" default="false">
+  When `true`, the shipping address selector is displayed.
+</ParamField>
+
+<ParamField path="isShippingAddressEditable" type="Bool" default="false">
+  When `true`, enables user editing of the shipping address.
+</ParamField>
+
+<ParamField path="displayName" type="String">
+  The merchant name displayed inside the PayPal flow. Defaults to the company name on your Braintree account.
+</ParamField>
+
+<ParamField path="merchantAccountID" type="String">
+  A non-default merchant account to use for tokenization.
+</ParamField>
+
+<ParamField path="userAuthenticationEmail" type="String">
+  User email to initiate a quicker authentication flow when the user has a PayPal account with the same email.
+</ParamField>
+
+<ParamField path="riskCorrelationID" type="String">
+  A risk correlation ID created with Set Transaction Context on your server.
+</ParamField>
+
+<ParamField path="shopperSessionID" type="String">
+  The shopper session ID returned from your shopper insights server SDK integration.
+</ParamField>
+
+<ParamField path="enablePayPalAppSwitch" type="Bool" default="false">
+  Determines if the customer will use the PayPal app switch flow. Currently in beta.
+</ParamField>
+
+## BTPayPalVaultRequest
+
+Options for the PayPal Vault (recurring / saved payment method) flow.
+
+```swift
+public init(
+    enablePayPalAppSwitch: Bool = false,
+    offerCredit: Bool = false,
+    billingAgreementDescription: String? = nil,
+    displayName: String? = nil,
+    isShippingAddressEditable: Bool = false,
+    isShippingAddressRequired: Bool = false,
+    landingPageType: BTPayPalRequestLandingPageType = .none,
+    lineItems: [BTPayPalLineItem]? = nil,
+    localeCode: BTPayPalLocaleCode = .none,
+    merchantAccountID: String? = nil,
+    recurringBillingDetails: BTPayPalRecurringBillingDetails? = nil,
+    recurringBillingPlanType: BTPayPalRecurringBillingPlanType? = nil,
+    riskCorrelationID: String? = nil,
+    shippingAddressOverride: BTPostalAddress? = nil,
+    shopperSessionID: String? = nil,
+    userAction: BTPayPalRequestUserAction = .none,
+    userAuthenticationEmail: String? = nil,
+    userPhoneNumber: BTPayPalPhoneNumber? = nil
+)
+```
+
+<ParamField path="offerCredit" type="Bool" default="false">
+  Offers PayPal Credit if the customer qualifies.
+</ParamField>
+
+<ParamField path="billingAgreementDescription" type="String">
+  A custom description to display to the user for a billing agreement.
+</ParamField>
+
+<ParamField path="displayName" type="String">
+  The merchant name displayed inside the PayPal flow. Defaults to the company name on your Braintree account.
+</ParamField>
+
+<ParamField path="lineItems" type="[BTPayPalLineItem]">
+  The line items for this transaction. Can include up to 249 items.
+</ParamField>
+
+<ParamField path="merchantAccountID" type="String">
+  A non-default merchant account to use for tokenization.
+</ParamField>
+
+<ParamField path="userAuthenticationEmail" type="String">
+  User email to initiate a quicker authentication flow.
+</ParamField>
+
+<ParamField path="userAction" type="BTPayPalRequestUserAction" default=".none">
+  Changes the call-to-action in the PayPal Vault flow.
+</ParamField>
+
+<ParamField path="enablePayPalAppSwitch" type="Bool" default="false">
+  Determines if the customer will use the PayPal app switch flow. Currently in beta.
+</ParamField>
+
+## BTPayPalLineItem
+
+A line item to display in the PayPal checkout flow.
+
+```swift
+public init(
+    quantity: String,
+    unitAmount: String,
+    name: String,
+    kind: BTPayPalLineItemKind,
+    unitTaxAmount: String? = nil,
+    itemDescription: String? = nil,
+    url: URL? = nil,
+    productCode: String? = nil,
+    imageURL: URL? = nil,
+    upcCode: String? = nil,
+    upcType: BTPayPalLineItemUPCType = .none
+)
+```
+
+<ParamField path="quantity" type="String" required>
+  Number of units purchased. Cannot be negative or zero. Up to 4 decimal places.
+</ParamField>
+
+<ParamField path="unitAmount" type="String" required>
+  Per-unit price. Cannot be negative or zero. Up to 4 decimal places.
+</ParamField>
+
+<ParamField path="name" type="String" required>
+  Item name. Maximum 127 characters.
+</ParamField>
+
+<ParamField path="kind" type="BTPayPalLineItemKind" required>
+  Whether the line item is a `.debit` (sale) or `.credit` (refund) to the customer.
+</ParamField>
+
+<ParamField path="unitTaxAmount" type="String">
+  Per-unit tax price. Up to 2 decimal places.
+</ParamField>
+
+<ParamField path="itemDescription" type="String">
+  Item description. Maximum 127 characters.
+</ParamField>
+
+<ParamField path="productCode" type="String">
+  Product or UPC code. Maximum 127 characters.
+</ParamField>
+
+## BTPayPalAccountNonce
+
+Contains information about a tokenized PayPal account.
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce, a safe string to send to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string describing the payment method type (`"PayPal"`).
+</ResponseField>
+
+<ResponseField name="email" type="String">
+  Payer's email address.
+</ResponseField>
+
+<ResponseField name="firstName" type="String">
+  Payer's first name.
+</ResponseField>
+
+<ResponseField name="lastName" type="String">
+  Payer's last name.
+</ResponseField>
+
+<ResponseField name="phone" type="String">
+  Payer's phone number.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress">
+  The billing address.
+</ResponseField>
+
+<ResponseField name="shippingAddress" type="BTPostalAddress">
+  The shipping address.
+</ResponseField>
+
+<ResponseField name="clientMetadataID" type="String">
+  Client metadata ID associated with this transaction.
+</ResponseField>
+
+<ResponseField name="payerID" type="String">
+  Payer ID associated with this transaction.
+</ResponseField>
+
+<ResponseField name="creditFinancing" type="BTPayPalCreditFinancing">
+  Credit financing details when the customer pays with PayPal Credit.
+</ResponseField>
+
+<ResponseField name="paymentID" type="String">
+  The payment ID associated with this transaction.
+</ResponseField>
+
+## Error handling
+
+`BTPayPalClient` throws `BTPayPalError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.disabled` | 0 | PayPal is not enabled for this merchant. |
+| `.canceled` | 1 | Payment flow was canceled by the user. |
+| `.fetchConfigurationFailed` | 2 | Failed to fetch Braintree configuration. |
+| `.httpPostRequestError([String: Any])` | 3 | HTTP POST request returned an error. |
+| `.invalidURL(String)` | 4 | The approval or redirect URL is invalid. |
+| `.asWebAuthenticationSessionURLInvalid(String)` | 5 | The `ASWebAuthenticationSession` URL is invalid. |
+| `.invalidURLAction` | 6 | The URL action is invalid. |
+| `.failedToCreateNonce` | 7 | Unable to create `BTPayPalAccountNonce`. |
+| `.webSessionError(Error)` | 8 | `ASWebAuthenticationSession` error. |
+| `.deallocated` | 9 | `BTPayPalClient` was deallocated. |
+| `.appSwitchReturnURLPathInvalid` | 10 | App switch return URL path is invalid. |
+| `.appSwitchFailed` | 11 | App switch could not complete. |
+| `.missingBAToken` | 12 | Missing billing agreement token for app switch. |
+| `.missingPayPalRequest` | 13 | PayPal request was missing or invalid. |
+| `.missingECToken` | 14 | Missing EC token for app switch. |
+
+Error domain: `com.braintreepayments.BTPayPalErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="Checkout (async/await)">
+    ```swift
+    import BraintreePayPal
+
+    let payPalClient = BTPayPalClient(authorization: "CLIENT_TOKEN")
+
+    let checkoutRequest = BTPayPalCheckoutRequest(amount: "10.00")
+
+    do {
+        let nonce = try await payPalClient.tokenize(checkoutRequest)
+        // Send nonce.nonce to your server
+        print("Nonce: \(nonce.nonce)")
+    } catch {
+        print("PayPal checkout failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Vault (async/await)">
+    ```swift
+    import BraintreePayPal
+
+    let payPalClient = BTPayPalClient(authorization: "CLIENT_TOKEN")
+
+    let vaultRequest = BTPayPalVaultRequest()
+
+    do {
+        let nonce = try await payPalClient.tokenize(vaultRequest)
+        // Send nonce.nonce to your server
+        print("Nonce: \(nonce.nonce)")
+    } catch {
+        print("PayPal vault failed: \(error.localizedDescription)")
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreePayPal
+
+    let payPalClient = BTPayPalClient(authorization: "CLIENT_TOKEN")
+    let checkoutRequest = BTPayPalCheckoutRequest(amount: "10.00")
+
+    payPalClient.tokenize(checkoutRequest) { nonce, error in
+        if let error {
+            print("PayPal checkout failed: \(error.localizedDescription)")
+            return
+        }
+        print("Nonce: \(nonce?.nonce ?? "")")
+    }
+    ```
+  </Tab>
+</Tabs>

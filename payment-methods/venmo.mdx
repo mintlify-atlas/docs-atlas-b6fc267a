@@ -1,0 +1,221 @@
+---
+title: 'Venmo'
+description: 'Let customers pay with their Venmo account by switching to the Venmo app and returning with a BTVenmoAccountNonce.'
+---
+
+The `BraintreeVenmo` module authenticates customers by switching to the Venmo app on their device. The customer approves the payment in Venmo and is returned to your app via a universal link, at which point the SDK produces a `BTVenmoAccountNonce` you can send to your server.
+
+## Installation
+
+```swift
+import BraintreeVenmo
+```
+
+## Prerequisites
+
+- The customer's device must have the Venmo app installed.
+- Your app must register a universal link that Braintree uses for the app switch return.
+- Venmo must be enabled in your Braintree Control Panel.
+- Your `Info.plist` must include `CFBundleDisplayName`.
+
+## Info.plist setup
+
+Braintree reads `CFBundleDisplayName` to construct the app switch URL. Ensure it is present in your `Info.plist`:
+
+```xml
+<key>CFBundleDisplayName</key>
+<string>Your App Name</string>
+```
+
+## Initializing BTVenmoClient
+
+`BTVenmoClient` requires a universal link that Venmo can redirect to after the customer approves or cancels. The URL must be a valid HTTPS URL dedicated to Braintree app switch returns.
+
+```swift
+let universalLink = URL(string: "https://example.com/braintree-payments")!
+
+let venmoClient = BTVenmoClient(
+    authorization: "YOUR_CLIENT_TOKEN",
+    universalLink: universalLink
+)
+```
+
+<Note>
+  The SDK appends `/braintreeAppSwitchVenmo` to the universal link internally, so your link only needs to be the base return URL.
+</Note>
+
+## Building a BTVenmoRequest
+
+`BTVenmoRequest` requires a `paymentMethodUsage` that determines whether the resulting nonce can be vaulted for future payments.
+
+```swift
+// Single-use: one-time payment, cannot be vaulted
+let singleUseRequest = BTVenmoRequest(paymentMethodUsage: .singleUse)
+
+// Multi-use: can be vaulted for future charges
+let multiUseRequest = BTVenmoRequest(
+    paymentMethodUsage: .multiUse,
+    vault: true,            // vault on the client side (requires client token with customer ID)
+    displayName: "ExampleApp Store",
+    totalAmount: "29.99",
+    subTotalAmount: "24.99",
+    taxAmount: "5.00"
+)
+```
+
+### BTVenmoPaymentMethodUsage
+
+| Value | Description |
+|-------|-------------|
+| `.singleUse` | One-time payment. The nonce cannot be vaulted. |
+| `.multiUse` | Payment method authorized for future use. Can be vaulted. |
+
+### BTVenmoRequest parameters
+
+<ResponseField name="paymentMethodUsage" type="BTVenmoPaymentMethodUsage" required>
+  Determines whether the tokenized account can be vaulted.
+</ResponseField>
+
+<ResponseField name="vault" type="Bool">
+  Automatically vault the Venmo account after a successful app switch. Requires a client token created with a customer ID, and `paymentMethodUsage` must be `.multiUse`. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="profileID" type="String?">
+  Venmo profile ID to use during authorization. Customers see the business name and logo for this profile. Defaults to the merchant's default Venmo profile.
+</ResponseField>
+
+<ResponseField name="displayName" type="String?">
+  Business name displayed on the Venmo payment approval screen. Only used by PayFast channel partner merchants.
+</ResponseField>
+
+<ResponseField name="collectCustomerBillingAddress" type="Bool">
+  Display and collect the customer's billing address on the Venmo paysheet. Requires Enriched Customer Data (ECD) to be enabled. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="collectCustomerShippingAddress" type="Bool">
+  Display and collect the customer's shipping address on the Venmo paysheet. Requires ECD. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="totalAmount" type="String?">
+  Grand total displayed on the paysheet.
+</ResponseField>
+
+<ResponseField name="subTotalAmount" type="String?">
+  Subtotal (excluding taxes, discounts, and shipping). Requires `totalAmount`.
+</ResponseField>
+
+<ResponseField name="discountAmount" type="String?">
+  Total discount. Requires `totalAmount`.
+</ResponseField>
+
+<ResponseField name="taxAmount" type="String?">
+  Total tax. Requires `totalAmount`.
+</ResponseField>
+
+<ResponseField name="shippingAmount" type="String?">
+  Shipping amount. Requires `totalAmount`.
+</ResponseField>
+
+<ResponseField name="isFinalAmount" type="Bool">
+  When `true`, removes the "subject to change" notice in the Venmo paysheet. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="lineItems" type="[BTVenmoLineItem]?">
+  Up to 249 line items. Requires `totalAmount`.
+</ResponseField>
+
+<ResponseField name="riskCorrelationID" type="String?">
+  Unique identifier to correlate risk data for this payment attempt.
+</ResponseField>
+
+## Tokenizing
+
+<CodeGroup>
+
+```swift async/await
+do {
+    let nonce = try await venmoClient.tokenize(multiUseRequest)
+    // Send nonce.nonce to your server
+    print("Nonce:", nonce.nonce)
+    print("Username:", nonce.username ?? "")
+} catch BTVenmoError.canceled {
+    // User canceled in the Venmo app
+} catch {
+    print("Venmo tokenization failed:", error.localizedDescription)
+}
+```
+
+```swift completion handler
+venmoClient.tokenize(multiUseRequest) { nonce, error in
+    if let error {
+        print("Venmo tokenization failed:", error.localizedDescription)
+        return
+    }
+    guard let nonce else { return }
+    // Send nonce.nonce to your server
+    print("Nonce:", nonce.nonce)
+    print("Username:", nonce.username ?? "")
+}
+```
+
+</CodeGroup>
+
+## App switch flow
+
+When `tokenize(_:)` is called, the SDK:
+
+1. Creates a payment context via Braintree's GraphQL API.
+2. Constructs a universal links URL and calls `UIApplication.shared.open(_:options:)` to switch to the Venmo app.
+3. If the Venmo app is not installed, the tokenization call fails with `BTVenmoError.appSwitchFailed`. You can redirect the user to the App Store with `venmoClient.openVenmoAppPageInAppStore()`.
+4. When the customer completes or cancels in Venmo, the OS opens your universal link, which the SDK intercepts via `BTAppContextSwitcher`.
+5. On success, the SDK returns a `BTVenmoAccountNonce`.
+
+<Warning>
+  The Venmo flow requires the physical Venmo app to be installed. There is no in-app browser fallback.
+</Warning>
+
+## BTVenmoAccountNonce properties
+
+<ResponseField name="nonce" type="String">
+  The payment method nonce. Send this to your server.
+</ResponseField>
+
+<ResponseField name="username" type="String?">
+  Venmo username of the customer.
+</ResponseField>
+
+<ResponseField name="email" type="String?">
+  Email address associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="firstName" type="String?">
+  First name associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="lastName" type="String?">
+  Last name associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="phoneNumber" type="String?">
+  Phone number associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="externalID" type="String?">
+  External ID associated with the Venmo account.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress?">
+  Primary billing address. Populated when `collectCustomerBillingAddress` was `true`.
+</ResponseField>
+
+<ResponseField name="shippingAddress" type="BTPostalAddress?">
+  Primary shipping address. Populated when `collectCustomerShippingAddress` was `true`.
+</ResponseField>
+
+## Directing users to the App Store
+
+If `tokenize` fails because the Venmo app is not installed, offer to send the user to the App Store:
+
+```swift
+venmoClient.openVenmoAppPageInAppStore()
+```

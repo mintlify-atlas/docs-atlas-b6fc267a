@@ -1,0 +1,339 @@
+---
+title: 'BTPaymentMethodNonce'
+description: 'The base class for all tokenized payment data in the Braintree iOS SDK. A nonce is a one-time-use token that safely represents sensitive payment information on your server without exposing raw card or account details.'
+---
+
+## Overview
+
+When a customer authorizes a payment through any Braintree flow, the SDK returns a `BTPaymentMethodNonce` (or a module-specific subclass). The nonce string is a short-lived, opaque reference to the customer's payment data stored on Braintree's servers.
+
+**What a nonce is:**
+- A `String` token safe to transmit over any channel
+- A server-side reference to encrypted payment data
+- The input to `Transaction.sale` and other Braintree server-side API calls
+
+**What a nonce is not:**
+- A card number, CVV, or account credential
+- Reusable across multiple transactions
+- Permanently tied to a customer without explicit vaulting
+
+```swift
+// After tokenization, send nonce.nonce to your server
+func handlePaymentNonce(_ nonce: BTPaymentMethodNonce) {
+    sendToServer(nonce.nonce) // e.g. "fake-valid-nonce-f00f00f0..."
+}
+```
+
+## Declaration
+
+```swift
+open class BTPaymentMethodNonce: NSObject
+```
+
+`BTPaymentMethodNonce` is an `open class`, allowing all module-specific subclasses to inherit from it.
+
+## Initializers
+
+### `init(nonce:)`
+
+```swift
+public init(nonce: String)
+```
+
+<ParamField path="nonce" type="String" required>
+  A transactable payment method nonce string.
+</ParamField>
+
+Initializes with `type = "Unknown"` and `isDefault = false`.
+
+---
+
+### `init(nonce:type:)`
+
+```swift
+public init(nonce: String, type: String)
+```
+
+<ParamField path="nonce" type="String" required>
+  A transactable payment method nonce string.
+</ParamField>
+
+<ParamField path="type" type="String" required>
+  A string identifying the payment method type (e.g. `"PayPal"`, `"Venmo"`, `"MasterCard"`).
+</ParamField>
+
+---
+
+### `init(nonce:type:isDefault:)`
+
+```swift
+public init(nonce: String, type: String, isDefault: Bool)
+```
+
+<ParamField path="nonce" type="String" required>
+  A transactable payment method nonce string.
+</ParamField>
+
+<ParamField path="type" type="String" required>
+  A string identifying the payment method type.
+</ParamField>
+
+<ParamField path="isDefault" type="Bool" required>
+  Whether this is the customer's default payment method in the vault.
+</ParamField>
+
+## Properties
+
+<ResponseField name="nonce" type="String" required>
+  The payment method nonce. Send this value to your server to complete a transaction via `Transaction.sale` or to vault the payment method.
+
+  ```swift
+  let nonce: String
+  ```
+</ResponseField>
+
+<ResponseField name="type" type="String" required>
+  A string identifying the type of payment method. Examples: `"PayPal"`, `"Venmo"`, `"MasterCard"`, `"Visa"`, `"SEPADebit"`, `"ApplePayCard"`, `"Unknown"`.
+
+  ```swift
+  let type: String
+  ```
+</ResponseField>
+
+<ResponseField name="isDefault" type="Bool" required>
+  Indicates whether this payment method is the customer's default in the Braintree vault. Always `false` for new (non-vaulted) payment methods.
+
+  ```swift
+  let isDefault: Bool
+  ```
+</ResponseField>
+
+## Nonce subclasses
+
+Each Braintree module returns a typed subclass of `BTPaymentMethodNonce` that includes payment-method-specific details. All subclasses expose `nonce`, `type`, and `isDefault` from the base class.
+
+<AccordionGroup>
+  <Accordion title="BTCardNonce — BraintreeCard">
+    Contains information about a tokenized credit or debit card.
+
+    ```swift
+    @objcMembers public class BTCardNonce: BTPaymentMethodNonce
+    ```
+
+    **Additional properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `cardNetwork` | `BTCardNetwork` | The card network (Visa, Mastercard, Amex, etc.) |
+    | `expirationMonth` | `String?` | Card expiration month, if available |
+    | `expirationYear` | `String?` | Card expiration year, if available |
+    | `cardholderName` | `String?` | Cardholder name, if available |
+    | `lastTwo` | `String?` | Last two digits of the card number |
+    | `lastFour` | `String?` | Last four digits of the card number |
+    | `bin` | `String?` | BIN (first 6 digits) of the card number |
+    | `binData` | `BTBinData` | Extended BIN data (prepaid, healthcare, etc.) |
+    | `threeDSecureInfo` | `BTThreeDSecureInfo` | 3D Secure authentication details |
+    | `authenticationInsight` | `BTAuthenticationInsight?` | Regulatory authentication recommendation |
+  </Accordion>
+
+  <Accordion title="BTPayPalAccountNonce — BraintreePayPal">
+    Contains information about a tokenized PayPal account.
+
+    ```swift
+    @objcMembers public class BTPayPalAccountNonce: BTPaymentMethodNonce
+    ```
+
+    **Additional properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `email` | `String?` | Payer's email address |
+    | `firstName` | `String?` | Payer's first name |
+    | `lastName` | `String?` | Payer's last name |
+    | `phone` | `String?` | Payer's phone number |
+    | `billingAddress` | `BTPostalAddress?` | Billing address |
+    | `shippingAddress` | `BTPostalAddress?` | Shipping address |
+    | `clientMetadataID` | `String?` | Client metadata ID for this transaction |
+    | `payerID` | `String?` | PayPal payer ID |
+    | `creditFinancing` | `BTPayPalCreditFinancing?` | Credit financing details, if applicable |
+    | `paymentID` | `String?` | Payment token ID |
+  </Accordion>
+
+  <Accordion title="BTVenmoAccountNonce — BraintreeVenmo">
+    Contains information about a tokenized Venmo account.
+
+    ```swift
+    @objcMembers public class BTVenmoAccountNonce: BTPaymentMethodNonce
+    ```
+
+    **Additional properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `email` | `String?` | Email associated with the Venmo account |
+    | `externalID` | `String?` | External ID associated with the Venmo account |
+    | `firstName` | `String?` | First name on the Venmo account |
+    | `lastName` | `String?` | Last name on the Venmo account |
+    | `phoneNumber` | `String?` | Phone number on the Venmo account |
+    | `username` | `String?` | Venmo username |
+    | `billingAddress` | `BTPostalAddress?` | Primary billing address |
+    | `shippingAddress` | `BTPostalAddress?` | Primary shipping address |
+  </Accordion>
+
+  <Accordion title="BTApplePayCardNonce — BraintreeApplePay">
+    Contains information about a tokenized Apple Pay card.
+
+    ```swift
+    @objcMembers public class BTApplePayCardNonce: BTPaymentMethodNonce
+    ```
+
+    **Additional properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `binData` | `BTBinData` | BIN data for the underlying card |
+    | `isDeviceToken` | `Bool` | `true` if the token is a device-specific account number (DPAN); `false` if it is a merchant/cloud token (MPAN). Available on iOS 16+. |
+  </Accordion>
+
+  <Accordion title="BTSEPADirectDebitNonce — BraintreeSEPADirectDebit">
+    Contains information about a tokenized SEPA Direct Debit payment method.
+
+    ```swift
+    @objcMembers public class BTSEPADirectDebitNonce: BTPaymentMethodNonce
+    ```
+
+    **Additional properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `ibanLastFour` | `String?` | Last four characters of the IBAN |
+    | `customerID` | `String?` | Merchant or partner customer ID |
+    | `mandateType` | `BTSEPADirectDebitMandateType?` | The SEPA mandate type |
+  </Accordion>
+
+  <Accordion title="BTLocalPaymentResult — BraintreeLocalPayment">
+    The result of a local/alternative payment method flow. Not a subclass of `BTPaymentMethodNonce`, but carries the same nonce string.
+
+    ```swift
+    @objcMembers public class BTLocalPaymentResult: NSObject
+    ```
+
+    **Properties:**
+
+    | Property | Type | Description |
+    |---|---|---|
+    | `nonce` | `String` | The one-time-use payment method nonce |
+    | `type` | `String?` | The tokenized payment type |
+    | `email` | `String?` | Payer's email address |
+    | `firstName` | `String?` | Payer's first name |
+    | `lastName` | `String?` | Payer's last name |
+    | `phone` | `String?` | Payer's phone number |
+    | `payerID` | `String?` | Payer ID |
+    | `clientMetadataID` | `String?` | Client metadata ID |
+    | `billingAddress` | `BTPostalAddress?` | Billing address |
+    | `shippingAddress` | `BTPostalAddress?` | Shipping address |
+  </Accordion>
+</AccordionGroup>
+
+## BTPostalAddress
+
+A generic postal address used in payment method nonces (shipping, billing) and in payment requests.
+
+### Declaration
+
+```swift
+@objcMembers public class BTPostalAddress: NSObject, Encodable
+```
+
+### Properties
+
+<ResponseField name="recipientName" type="String?">
+  Recipient name for shipping address.
+</ResponseField>
+
+<ResponseField name="streetAddress" type="String?">
+  Line 1 of the address (e.g. number, street).
+</ResponseField>
+
+<ResponseField name="extendedAddress" type="String?">
+  Line 2 of the address (e.g. suite, apartment number).
+</ResponseField>
+
+<ResponseField name="locality" type="String?">
+  City name.
+</ResponseField>
+
+<ResponseField name="region" type="String?">
+  Two-letter state code (US) or ISO-3166-2 country subdivision code of up to three letters.
+</ResponseField>
+
+<ResponseField name="postalCode" type="String?">
+  ZIP code or equivalent postal code.
+</ResponseField>
+
+<ResponseField name="countryCodeAlpha2" type="String?">
+  Two-letter ISO 3166-1 alpha-2 country code (e.g. `"US"`, `"GB"`, `"DE"`).
+</ResponseField>
+
+### Initializer
+
+```swift
+public init(
+    recipientName: String? = nil,
+    streetAddress: String? = nil,
+    extendedAddress: String? = nil,
+    locality: String? = nil,
+    countryCodeAlpha2: String? = nil,
+    postalCode: String? = nil,
+    region: String? = nil
+)
+```
+
+All parameters are optional. Pass only the components you have.
+
+### Example
+
+```swift
+let address = BTPostalAddress(
+    recipientName: "Jane Smith",
+    streetAddress: "123 Main St",
+    extendedAddress: "Apt 4B",
+    locality: "San Francisco",
+    countryCodeAlpha2: "US",
+    postalCode: "94105",
+    region: "CA"
+)
+```
+
+### `addressComponents()`
+
+Returns all non-nil address fields as a `[String: String]` dictionary. Used internally for passing address data across module boundaries.
+
+```swift
+public func addressComponents() -> [String: String]
+```
+
+## Sending a nonce to your server
+
+Once you have a nonce from any tokenization flow, send the `nonce` string to your backend server over HTTPS. Your server uses the nonce to complete a transaction using the Braintree server SDK.
+
+```swift
+func checkout(nonce: BTPaymentMethodNonce) async throws {
+    let body: [String: Any] = [
+        "payment_method_nonce": nonce.nonce,
+        "amount": "10.00"
+    ]
+
+    // POST to your server — never send the nonce to Braintree directly from the client
+    var request = URLRequest(url: URL(string: "https://your-server.example.com/checkout")!)
+    request.httpMethod = "POST"
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+    let (_, _) = try await URLSession.shared.data(for: request)
+}
+```
+
+<Tip>
+  Nonces are single-use and expire after a short period. Send the nonce to your server as soon as it is returned by the SDK — do not store it.
+</Tip>

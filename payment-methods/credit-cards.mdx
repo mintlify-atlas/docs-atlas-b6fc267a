@@ -1,0 +1,263 @@
+---
+title: 'Credit cards'
+description: 'Tokenize credit and debit cards with BTCardClient to receive a payment method nonce you can send to your server.'
+---
+
+`BraintreeCard` is the only module you need for card tokenization. Raw card data never leaves the device — the SDK exchanges it for a short-lived nonce that your server uses to create a transaction.
+
+## Installation
+
+```swift
+import BraintreeCard
+```
+
+## How it works
+
+<Steps>
+  <Step title="Collect card details">
+    Build a form that captures the card number, expiration date, CVV, and any optional billing fields you want. Store the values in a `BTCard` object — never send raw card data to your server.
+  </Step>
+  <Step title="Tokenize the card">
+    Pass the `BTCard` to `BTCardClient.tokenize(_:)`. The SDK sends the data securely to Braintree and returns a `BTCardNonce`.
+  </Step>
+  <Step title="Send the nonce to your server">
+    Forward `nonce` from `BTCardNonce` to your server and use it to create or authorize a transaction via the Braintree server SDK.
+  </Step>
+</Steps>
+
+## Building a BTCard
+
+`BTCard` accepts the four required fields plus a full set of optional billing-address and authentication fields.
+
+```swift
+let card = BTCard(
+    number: "4111111111111111",
+    expirationMonth: "12",
+    expirationYear: "2025",
+    cvv: "123",
+    postalCode: "94107",
+    cardholderName: "Jane Doe"
+)
+```
+
+All `BTCard` parameters:
+
+<ResponseField name="number" type="String" required>
+  The card number.
+</ResponseField>
+
+<ResponseField name="expirationMonth" type="String" required>
+  One- or two-digit expiration month on the Gregorian calendar.
+</ResponseField>
+
+<ResponseField name="expirationYear" type="String" required>
+  Two- or four-digit expiration year on the Gregorian calendar.
+</ResponseField>
+
+<ResponseField name="cvv" type="String" required>
+  Card verification code (CVV, CVC, or CID).
+</ResponseField>
+
+<ResponseField name="postalCode" type="String?">
+  Postal code associated with the card's billing address.
+</ResponseField>
+
+<ResponseField name="cardholderName" type="String?">
+  Name of the cardholder as it appears on the card.
+</ResponseField>
+
+<ResponseField name="firstName" type="String?">
+  First name on the card.
+</ResponseField>
+
+<ResponseField name="lastName" type="String?">
+  Last name on the card.
+</ResponseField>
+
+<ResponseField name="company" type="String?">
+  Company name associated with the card.
+</ResponseField>
+
+<ResponseField name="streetAddress" type="String?">
+  Street address for the card's billing address.
+</ResponseField>
+
+<ResponseField name="extendedAddress" type="String?">
+  Extended (line 2) billing address.
+</ResponseField>
+
+<ResponseField name="locality" type="String?">
+  City for the billing address.
+</ResponseField>
+
+<ResponseField name="region" type="String?">
+  Two-letter US state code or ISO-3166-2 subdivision code.
+</ResponseField>
+
+<ResponseField name="countryName" type="String?">
+  Country name. Only Braintree-accepted country names are valid.
+</ResponseField>
+
+<ResponseField name="countryCodeAlpha2" type="String?">
+  ISO 3166-1 alpha-2 country code.
+</ResponseField>
+
+<ResponseField name="countryCodeAlpha3" type="String?">
+  ISO 3166-1 alpha-3 country code.
+</ResponseField>
+
+<ResponseField name="countryCodeNumeric" type="String?">
+  ISO 3166-1 numeric country code.
+</ResponseField>
+
+<ResponseField name="shouldValidate" type="Bool">
+  Controls whether validations and/or verification results are returned. Defaults to `false`. Use with caution — enabling this may vault the card.
+</ResponseField>
+
+<ResponseField name="authenticationInsightRequested" type="Bool">
+  Set to `true` to receive 3D Secure authentication insight data. Requires `merchantAccountID` to be set. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="merchantAccountID" type="String?">
+  Required when `authenticationInsightRequested` is `true`. Non-default merchant account to use for tokenization.
+</ResponseField>
+
+### CVV-only tokenization
+
+To verify a card already stored in your Vault, create a card with just a CVV:
+
+```swift
+let card = BTCard(cvv: "123")
+```
+
+## Tokenizing
+
+<CodeGroup>
+
+```swift async/await
+let cardClient = BTCardClient(authorization: "YOUR_TOKENIZATION_KEY_OR_CLIENT_TOKEN")
+
+do {
+    let cardNonce = try await cardClient.tokenize(card)
+    // Send cardNonce.nonce to your server
+    print("Nonce:", cardNonce.nonce)
+} catch {
+    // Handle error
+    print("Tokenization failed:", error.localizedDescription)
+}
+```
+
+```swift completion handler
+let cardClient = BTCardClient(authorization: "YOUR_TOKENIZATION_KEY_OR_CLIENT_TOKEN")
+
+cardClient.tokenize(card) { cardNonce, error in
+    if let error {
+        // Handle error
+        print("Tokenization failed:", error.localizedDescription)
+        return
+    }
+    guard let cardNonce else { return }
+    // Send cardNonce.nonce to your server
+    print("Nonce:", cardNonce.nonce)
+}
+```
+
+</CodeGroup>
+
+## BTCardNonce properties
+
+On success, `BTCardClient.tokenize` returns a `BTCardNonce` with the following properties:
+
+<ResponseField name="nonce" type="String">
+  The payment method nonce. Send this to your server — never the raw card data.
+</ResponseField>
+
+<ResponseField name="cardNetwork" type="BTCardNetwork">
+  The detected card network (`.visa`, `.masterCard`, `.AMEX`, `.discover`, etc.).
+</ResponseField>
+
+<ResponseField name="lastFour" type="String?">
+  Last four digits of the card number.
+</ResponseField>
+
+<ResponseField name="lastTwo" type="String?">
+  Last two digits of the card number.
+</ResponseField>
+
+<ResponseField name="expirationMonth" type="String?">
+  Expiration month, if available.
+</ResponseField>
+
+<ResponseField name="expirationYear" type="String?">
+  Expiration year, if available.
+</ResponseField>
+
+<ResponseField name="cardholderName" type="String?">
+  Cardholder name, if available.
+</ResponseField>
+
+<ResponseField name="bin" type="String?">
+  Bank Identification Number of the card.
+</ResponseField>
+
+<ResponseField name="binData" type="BTBinData">
+  Extended BIN data for the card number.
+</ResponseField>
+
+<ResponseField name="threeDSecureInfo" type="BTThreeDSecureInfo">
+  3D Secure information associated with this nonce.
+</ResponseField>
+
+<ResponseField name="authenticationInsight" type="BTAuthenticationInsight?">
+  Regulatory environment and customer authentication details. Populated only when `authenticationInsightRequested` was `true` on the `BTCard`.
+</ResponseField>
+
+## Error handling
+
+`BTCardClient.tokenize` throws `BTCardError` on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `unknown` | 0 | An unknown error occurred. |
+| `integration` | 1 | `authenticationInsightRequested` is `true` but `merchantAccountID` was not set. |
+| `customerInputInvalid` | 2 | The customer provided invalid card data. The associated dictionary contains validation details. |
+| `cardAlreadyExists` | 3 | The card is already saved as a payment method in the Vault. |
+| `fetchConfigurationFailed` | 4 | Failed to fetch the Braintree configuration. |
+
+```swift
+do {
+    let cardNonce = try await cardClient.tokenize(card)
+} catch BTCardError.customerInputInvalid(let info) {
+    // Show user-facing validation message from info[NSLocalizedDescriptionKey]
+} catch BTCardError.cardAlreadyExists {
+    // Prompt the user to use their existing saved card
+} catch BTCardError.integration {
+    // merchantAccountID is required when authenticationInsightRequested is true
+} catch {
+    print("Unexpected error:", error.localizedDescription)
+}
+```
+
+## Authentication insight (3DS)
+
+Set `authenticationInsightRequested: true` and provide a `merchantAccountID` to receive regulatory and 3D Secure recommendation data alongside the nonce. Use the returned `BTAuthenticationInsight` on `BTCardNonce` to decide whether to run a 3D Secure challenge before charging.
+
+<Note>
+  If `authenticationInsightRequested` is `true` and `merchantAccountID` is `nil`, tokenization throws `BTCardError.integration` before any network call is made.
+</Note>
+
+```swift
+let card = BTCard(
+    number: "4111111111111111",
+    expirationMonth: "12",
+    expirationYear: "2025",
+    cvv: "123",
+    authenticationInsightRequested: true,
+    merchantAccountID: "your_merchant_account_id"
+)
+
+let nonce = try await cardClient.tokenize(card)
+if let insight = nonce.authenticationInsight {
+    // Use insight.regulationEnvironment to decide on 3DS
+}
+```

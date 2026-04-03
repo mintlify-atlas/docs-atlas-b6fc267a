@@ -1,0 +1,206 @@
+---
+title: 'Local payments'
+description: 'Accept local and alternative payment methods such as iDEAL, Bancontact, and SOFORT using BTLocalPaymentClient.'
+---
+
+The `BraintreeLocalPayment` module supports region-specific payment methods (iDEAL, Bancontact, SOFORT, and others). The customer is redirected to a web-based payment flow via `ASWebAuthenticationSession` and returns to your app with a one-time-use nonce.
+
+## Installation
+
+```swift
+import BraintreeLocalPayment
+```
+
+<Note>
+  `BraintreeLocalPayment` uses `BraintreeDataCollector` internally to generate a correlation ID for fraud protection. You do not need to invoke it separately.
+</Note>
+
+## Prerequisites
+
+- Local payments must be enabled for your Braintree merchant account (requires enabling PayPal in the Braintree Control Panel).
+- Your `BTLocalPaymentRequest` must set a `localPaymentFlowDelegate` — tokenization throws `BTLocalPaymentError.integration` otherwise.
+
+## Building a BTLocalPaymentRequest
+
+```swift
+let request = BTLocalPaymentRequest(
+    paymentType: "ideal",
+    amount: "14.99",
+    currencyCode: "EUR",
+    paymentTypeCountryCode: "NL",
+    givenName: "Jan",
+    surname: "Jansen",
+    email: "jan.jansen@example.com",
+    phone: "0612345678",
+    isShippingAddressRequired: false
+)
+request.localPaymentFlowDelegate = self
+```
+
+### BTLocalPaymentRequest parameters
+
+<ResponseField name="paymentType" type="String" required>
+  The local payment type identifier (e.g., `"ideal"`, `"bancontact"`, `"sofort"`). See the Braintree developer docs for the full list.
+</ResponseField>
+
+<ResponseField name="amount" type="String" required>
+  Payment amount for the transaction.
+</ResponseField>
+
+<ResponseField name="currencyCode" type="String" required>
+  A valid ISO currency code (e.g., `"EUR"`, `"GBP"`).
+</ResponseField>
+
+<ResponseField name="paymentTypeCountryCode" type="String?">
+  Country code for the local payment type. For methods supported in multiple countries, this may affect which banks are shown to the customer.
+</ResponseField>
+
+<ResponseField name="merchantAccountID" type="String?">
+  Non-default merchant account to use for tokenization.
+</ResponseField>
+
+<ResponseField name="address" type="BTPostalAddress?">
+  Customer's billing address. Must be a valid address.
+</ResponseField>
+
+<ResponseField name="displayName" type="String?">
+  Merchant name displayed within the local payment flow.
+</ResponseField>
+
+<ResponseField name="email" type="String?">
+  Payer's email address.
+</ResponseField>
+
+<ResponseField name="givenName" type="String?">
+  Customer's first name.
+</ResponseField>
+
+<ResponseField name="surname" type="String?">
+  Customer's last name.
+</ResponseField>
+
+<ResponseField name="phone" type="String?">
+  Customer's phone number.
+</ResponseField>
+
+<ResponseField name="isShippingAddressRequired" type="Bool">
+  Set to `true` for physical goods that require a shipping address. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="bic" type="String?">
+  Bank Identification Code. Used for iDEAL transactions where the bank is pre-selected.
+</ResponseField>
+
+## Delegate
+
+You must implement `BTLocalPaymentRequestDelegate` and set it on the request. The delegate callback fires after Braintree creates the payment resource and gives you the `paymentID` before the web flow opens. Call the provided `start` closure to continue.
+
+```swift
+extension CheckoutViewController: BTLocalPaymentRequestDelegate {
+    func localPaymentStarted(
+        _ request: BTLocalPaymentRequest,
+        paymentID: String,
+        start: @escaping () -> Void
+    ) {
+        // Optionally record the paymentID on your server before starting the web flow
+        print("Payment ID:", paymentID)
+        start()
+    }
+}
+```
+
+## Starting the payment
+
+<Steps>
+  <Step title="Create the client and start the request">
+
+    <CodeGroup>
+
+    ```swift async/await
+    let localPaymentClient = BTLocalPaymentClient(authorization: "YOUR_CLIENT_TOKEN")
+
+    do {
+        let result = try await localPaymentClient.start(request)
+        // Send result.nonce to your server
+        print("Nonce:", result.nonce)
+    } catch {
+        print("Local payment failed:", error.localizedDescription)
+    }
+    ```
+
+    ```swift completion handler
+    let localPaymentClient = BTLocalPaymentClient(authorization: "YOUR_CLIENT_TOKEN")
+
+    localPaymentClient.start(request) { result, error in
+        if let error {
+            print("Local payment failed:", error.localizedDescription)
+            return
+        }
+        guard let result else { return }
+        // Send result.nonce to your server
+        print("Nonce:", result.nonce)
+    }
+    ```
+
+    </CodeGroup>
+
+  </Step>
+  <Step title="Customer completes payment in browser">
+    The SDK opens an `ASWebAuthenticationSession` with the PayPal-hosted local payment page. The customer selects their bank, authorizes the payment, and is redirected back to your app.
+  </Step>
+  <Step title="Send the nonce to your server">
+    Forward `result.nonce` to your server and use it to complete the transaction via the Braintree server SDK.
+  </Step>
+</Steps>
+
+## Redirect / return URL handling
+
+The SDK uses `ASWebAuthenticationSession` for the web flow and handles the return URL automatically. You do not need to implement `application(_:open:options:)` for local payments.
+
+When the customer cancels inside the web session, the SDK receives the cancel URL (path `/braintree/local-payment/cancel`) and throws `BTLocalPaymentError.canceled`.
+
+## BTLocalPaymentResult properties
+
+<ResponseField name="nonce" type="String">
+  The one-time-use payment method nonce. Send this to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String?">
+  The type of the tokenized payment method (e.g., `"PayPalAccount"`).
+</ResponseField>
+
+<ResponseField name="email" type="String?">
+  Payer's email address.
+</ResponseField>
+
+<ResponseField name="firstName" type="String?">
+  Payer's first name.
+</ResponseField>
+
+<ResponseField name="lastName" type="String?">
+  Payer's last name.
+</ResponseField>
+
+<ResponseField name="payerID" type="String?">
+  Payer ID associated with the transaction.
+</ResponseField>
+
+<ResponseField name="phone" type="String?">
+  Payer's phone number.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress?">
+  Billing address from the completed payment.
+</ResponseField>
+
+<ResponseField name="shippingAddress" type="BTPostalAddress?">
+  Shipping address from the completed payment.
+</ResponseField>
+
+<ResponseField name="clientMetadataID" type="String?">
+  Correlation ID used to associate this payment with Braintree's fraud review.
+</ResponseField>
+
+<Warning>
+  Local payment nonces are single-use only. Do not attempt to use the same nonce more than once on your server.
+</Warning>

@@ -1,0 +1,113 @@
+---
+title: 'SDK versions'
+description: 'Supported versions of the Braintree iOS SDK, deprecation policy, and upgrade instructions for Swift Package Manager, CocoaPods, and Carthage.'
+---
+
+## Version support table
+
+The Braintree iOS SDK follows the [Client SDK Deprecation Policy](https://developer.paypal.com/braintree/docs/guides/client-sdk/deprecation-policy/ios/v5).
+
+| Major version | Status | Released | Deprecated | Unsupported |
+|---|---|---|---|---|
+| 7.x.x | Active | November 2025 | TBA | TBA |
+| 6.x.x | Inactive | June 2023 | November 2026 | November 2027 |
+| 5.x.x | Unsupported | February 2021 | June 2024 | June 2025 |
+| 4.x.x | Unsupported | November 2015 | February 2022 | February 2023 |
+
+## SSL certificate expiration
+
+<Warning>
+  The SSL certificates used by previous SDK versions are set to expire by **March 30, 2026**. Applications still running v5 or v6 must upgrade to avoid broken payment flows after that date:
+
+  - **v5 users**: upgrade to v5.26.0 or later
+  - **v6 users**: upgrade to v6.17.0 or later
+  - **v7 users**: all v7 releases include the updated certificates — no minimum patch version required
+
+  See [GitHub issue #1277](https://github.com/braintree/braintree_ios/issues/1277) for full details.
+</Warning>
+
+## Minimum requirements per major version
+
+| Major version | iOS | Xcode | Swift |
+|---|---|---|---|
+| 7.x.x | 16.0+ | 16.2+ | 5.10+ |
+| 6.x.x | 14.0+ | — | — |
+| 5.x.x | 12.0+ | — | — |
+| 4.x.x | 9.0+ | — | — |
+
+## Deprecation policy
+
+- **Active**: fully supported with new features and bug fixes.
+- **Inactive**: security and critical bug fixes only; no new features.
+- **Unsupported**: no updates. Applications using unsupported versions should upgrade immediately.
+
+Once a version reaches its unsupported date, Braintree makes no guarantees about continued API compatibility or certificate validity.
+
+## Upgrading
+
+### Swift Package Manager
+
+In Xcode, select **File → Packages → Update to Latest Package Versions** to pull the latest compatible release.
+
+To add or change the version constraint manually, update the requirement in your `Package.swift`:
+
+```swift
+.package(
+    url: "https://github.com/braintree/braintree_ios",
+    from: "7.0.0"
+)
+```
+
+Then run:
+
+```bash
+swift package update
+```
+
+### CocoaPods
+
+To update all pods in your `Podfile`:
+
+```bash
+pod update
+```
+
+To update only Braintree:
+
+```bash
+pod update Braintree
+```
+
+See the [CocoaPods guidelines](https://guides.cocoapods.org/using/pod-install-vs-update.html) for the difference between `pod install` and `pod update`.
+
+A typical `Podfile` entry for v7:
+
+```ruby
+pod 'Braintree'
+
+# Optional additional modules
+pod 'Braintree/DataCollector'
+pod 'Braintree/Venmo'
+```
+
+### Carthage
+
+<Note>
+  Long-term Carthage support is not guaranteed. Migrating to Swift Package Manager is recommended. See [this discussion thread](https://github.com/braintree/braintree_ios/discussions/705) if you have concerns.
+</Note>
+
+Braintree 6.0.0 and later require Carthage 0.38.0+ and the `--use-xcframeworks` flag.
+
+Add the dependency to your `Cartfile`:
+
+```
+github "braintree/braintree_ios"
+```
+
+Then update:
+
+```bash
+carthage update --use-xcframeworks
+```
+
+Add the resulting `.xcframework` bundles to your Xcode project under **General → Frameworks, Libraries, and Embedded Content**.

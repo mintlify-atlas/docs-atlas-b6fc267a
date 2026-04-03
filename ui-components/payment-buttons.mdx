@@ -1,0 +1,90 @@
+---
+title: 'Payment buttons'
+description: 'Branded, ready-to-use SwiftUI payment buttons for PayPal and Venmo that handle loading and disabled states automatically.'
+---
+
+## Overview
+
+The `BraintreeUIComponents` module provides pre-built, branded SwiftUI payment buttons for PayPal and Venmo. The buttons are drop-in `View` types—embed them anywhere in your SwiftUI hierarchy with a single initializer call.
+
+<Note>
+  `BraintreeUIComponents` depends on `BraintreePayPal` and `BraintreeVenmo`. Make sure both modules are included in your project.
+</Note>
+
+## Why use branded buttons
+
+- **Brand guidelines compliance** — button artwork and colors are kept in sync with official PayPal and Venmo design specifications.
+- **Automatic loading state** — a spinner replaces the logo while a tokenization request is in flight; no extra state management needed.
+- **Automatic disabled state** — the button is disabled while loading to prevent duplicate submissions.
+- **App-switch abandonment handling** — the button resets automatically when the user returns to the foreground without completing the payment flow.
+
+## Installation
+
+Add the `BraintreeUIComponents` module to your project alongside the payment method module(s) you need.
+
+<Tabs>
+  <Tab title="Swift Package Manager">
+    In Xcode, select _File > Swift Packages > Add Package Dependency_ and enter the repository URL. Tick **BraintreeUIComponents**, **BraintreePayPal**, and/or **BraintreeVenmo**.
+  </Tab>
+  <Tab title="CocoaPods">
+    ```ruby Podfile
+    pod 'Braintree/UIComponents'
+    pod 'Braintree/PayPal'   # required by BraintreeUIComponents
+    pod 'Braintree/Venmo'    # required by BraintreeUIComponents
+    ```
+  </Tab>
+</Tabs>
+
+## Import
+
+```swift
+import BraintreeUIComponents
+```
+
+## Available buttons
+
+Both buttons are standard SwiftUI `View` types that you can embed anywhere in your layout.
+
+<Columns cols={2}>
+  <Card title="PayPal button" icon="credit-card" href="/ui-components/paypal-button">
+    Checkout and Vault flows. Available in blue, black, and white.
+  </Card>
+  <Card title="Venmo button" icon="smartphone" href="/ui-components/venmo-button">
+    Venmo app-switch flow. Available in blue, black, and white.
+  </Card>
+</Columns>
+
+## SwiftUI embedding
+
+Both buttons conform to `View` and can be placed directly inside any SwiftUI container.
+
+```swift
+import SwiftUI
+import BraintreeUIComponents
+import BraintreePayPal
+import BraintreeVenmo
+
+struct CheckoutView: View {
+    let authorization = "your-client-token-or-tokenization-key"
+
+    var body: some View {
+        VStack(spacing: 16) {
+            PayPalButton(
+                authorization: authorization,
+                universalLink: URL(string: "https://example.com/braintree-payments")!,
+                request: BTPayPalCheckoutRequest(amount: "10.00")
+            ) { nonce, error in
+                // handle result
+            }
+
+            VenmoButton(
+                authorization: authorization,
+                universalLink: URL(string: "https://example.com/braintree-payments")!,
+                request: BTVenmoRequest(paymentMethodUsage: .singleUse)
+            ) { nonce, error in
+                // handle result
+            }
+        }
+    }
+}
+```

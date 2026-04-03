@@ -1,0 +1,333 @@
+---
+title: 'BTThreeDSecureClient'
+description: 'Perform 3D Secure authentication on tokenized cards using the Braintree iOS SDK.'
+---
+
+`BTThreeDSecureClient` runs 3D Secure v2 authentication against a previously tokenized card nonce. On success it returns a `BTThreeDSecureResult` containing an updated `BTCardNonce` with liability shift information.
+
+```swift
+import BraintreeThreeDSecure
+```
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### start
+
+Starts the 3D Secure flow using a `BTThreeDSecureRequest`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func start(_ request: BTThreeDSecureRequest) async throws -> BTThreeDSecureResult
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func start(_ request: BTThreeDSecureRequest, completion: @escaping (BTThreeDSecureResult?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTThreeDSecureRequest" required>
+  A 3D Secure request object. See [BTThreeDSecureRequest](#btthreedsecurerequest) below.
+</ParamField>
+
+<ResponseField name="BTThreeDSecureResult" type="object">
+  The result of the 3D Secure flow. See [BTThreeDSecureResult](#btthreedsecureresult) below.
+</ResponseField>
+
+### prepareLookup
+
+Creates a stringified JSON object containing the information necessary to perform a server-side lookup. Only needed for advanced server-side 3DS integrations.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func prepareLookup(_ request: BTThreeDSecureRequest) async throws -> String
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func prepareLookup(_ request: BTThreeDSecureRequest, completion: @escaping (String?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTThreeDSecureRequest" required>
+  The `BTThreeDSecureRequest` object.
+</ParamField>
+
+<ResponseField name="String" type="string">
+  A stringified JSON client payload to send to your server.
+</ResponseField>
+
+### initializeChallenge
+
+Initializes a challenge from a server-side lookup response. Use this only for server-side 3DS integrations.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func initializeChallenge(
+        lookupResponse: String,
+        request: BTThreeDSecureRequest
+    ) async throws -> BTThreeDSecureResult
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func initializeChallenge(
+        lookupResponse: String,
+        request: BTThreeDSecureRequest,
+        completion: @escaping (BTThreeDSecureResult?, Error?) -> Void
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="lookupResponse" type="String" required>
+  The JSON string returned by the server-side lookup.
+</ParamField>
+
+<ParamField path="request" type="BTThreeDSecureRequest" required>
+  The `BTThreeDSecureRequest` object where `prepareLookup` was called.
+</ParamField>
+
+## BTThreeDSecureRequest
+
+Used to initialize a 3D Secure payment flow.
+
+```swift
+public init(
+    amount: String,
+    nonce: String,
+    accountType: BTThreeDSecureAccountType = .unspecified,
+    additionalInformation: BTThreeDSecureAdditionalInformation? = nil,
+    billingAddress: BTThreeDSecurePostalAddress? = nil,
+    cardAddChallengeRequested: Bool = false,
+    challengeRequested: Bool = false,
+    customFields: [String: String]? = nil,
+    dataOnlyRequested: Bool = false,
+    dfReferenceID: String? = nil,
+    email: String? = nil,
+    exemptionRequested: Bool = false,
+    mobilePhoneNumber: String? = nil,
+    renderTypes: [BTThreeDSecureRenderType]? = nil,
+    requestedExemptionType: BTThreeDSecureRequestedExemptionType = .unspecified,
+    shippingMethod: BTThreeDSecureShippingMethod = .unspecified,
+    uiType: BTThreeDSecureUIType = .both,
+    v2UICustomization: BTThreeDSecureV2UICustomization? = nil,
+    requestorAppURL: String? = nil
+)
+```
+
+<ParamField path="amount" type="String" required>
+  The amount for the transaction. Cannot be empty.
+</ParamField>
+
+<ParamField path="nonce" type="String" required>
+  A nonce to be verified by 3D Secure. Must not be empty.
+</ParamField>
+
+<ParamField path="accountType" type="BTThreeDSecureAccountType" default=".unspecified">
+  The account type selected by the cardholder. Some cards can be processed using either credit or debit.
+</ParamField>
+
+<ParamField path="billingAddress" type="BTThreeDSecurePostalAddress">
+  The billing address used for verification.
+</ParamField>
+
+<ParamField path="email" type="String">
+  The email address used for verification.
+</ParamField>
+
+<ParamField path="mobilePhoneNumber" type="String">
+  The mobile phone number used for verification. Numbers only — no dashes, parentheses, or other characters.
+</ParamField>
+
+<ParamField path="challengeRequested" type="Bool" default="false">
+  If `true`, forces an authentication challenge if possible.
+</ParamField>
+
+<ParamField path="exemptionRequested" type="Bool" default="false">
+  If `true`, requests an exemption to the authentication challenge.
+</ParamField>
+
+<ParamField path="requestedExemptionType" type="BTThreeDSecureRequestedExemptionType" default=".unspecified">
+  The exemption type to request. Applied if the exemption's conditions are satisfied.
+</ParamField>
+
+<ParamField path="dataOnlyRequested" type="Bool" default="false">
+  When `true`, uses the data-only flow for Mastercard cardholders. Non-Mastercard cardholders fall back to the normal 3DS flow.
+</ParamField>
+
+<ParamField path="additionalInformation" type="BTThreeDSecureAdditionalInformation">
+  Additional information used for verification.
+</ParamField>
+
+<ParamField path="shippingMethod" type="BTThreeDSecureShippingMethod" default=".unspecified">
+  The shipping method chosen for the transaction.
+</ParamField>
+
+<ParamField path="cardAddChallengeRequested" type="Bool" default="false">
+  When `true`, a card-add challenge will be requested from the issuer. Should only be used for vaulting operations, not transactions.
+</ParamField>
+
+<ParamField path="customFields" type="[String: String]">
+  Object where each key is the name of a custom field configured in the Control Panel. Used to trigger 3D Secure rules.
+</ParamField>
+
+<ParamField path="uiType" type="BTThreeDSecureUIType" default=".both">
+  Sets all UI types the device supports for challenge display.
+</ParamField>
+
+<ParamField path="renderTypes" type="[BTThreeDSecureRenderType]">
+  List of render types the device supports. Required when `uiType` is `.both` or `.html`.
+</ParamField>
+
+<ParamField path="v2UICustomization" type="BTThreeDSecureV2UICustomization">
+  UI customization for 3DS2 challenge views.
+</ParamField>
+
+<ParamField path="requestorAppURL" type="String">
+  The 3DS requester app URL, declared in the CReq message to enable out-of-band authentication callbacks.
+</ParamField>
+
+<ParamField path="threeDSecureRequestDelegate" type="BTThreeDSecureRequestDelegate">
+  A delegate that receives the lookup result before the authentication flow continues. Required.
+</ParamField>
+
+## BTThreeDSecureRequestDelegate
+
+A protocol your class must implement to receive the 3D Secure lookup result before the flow continues.
+
+```swift
+@objc public protocol BTThreeDSecureRequestDelegate {
+    func onLookupComplete(
+        _ request: BTThreeDSecureRequest,
+        lookupResult: BTThreeDSecureResult,
+        next: @escaping () -> Void
+    )
+}
+```
+
+<Note>
+  You must call `next()` inside `onLookupComplete` to continue the 3D Secure flow. Use this callback to display any custom UI or examine the lookup result before proceeding.
+</Note>
+
+## BTThreeDSecureResult
+
+The result of a 3D Secure payment flow.
+
+<ResponseField name="tokenizedCard" type="BTCardNonce">
+  The updated `BTCardNonce` resulting from the 3D Secure flow. Send this nonce's value to your server.
+</ResponseField>
+
+<ResponseField name="lookup" type="BTThreeDSecureLookup">
+  The result of the 3D Secure lookup. Contains liability shift and challenge information, including `liabilityShifted` and `liabilityShiftPossible`.
+</ResponseField>
+
+<ResponseField name="errorMessage" type="String">
+  An error message when the 3D Secure flow is unsuccessful.
+</ResponseField>
+
+## Error handling
+
+`BTThreeDSecureClient` throws `BTThreeDSecureError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.failedLookup([String: Any])` | 1 | 3D Secure failed during the backend card lookup phase. Retry. |
+| `.failedAuthentication(String)` | 2 | 3D Secure failed during user-facing authentication. Retry. |
+| `.configuration(String)` | 3 | 3D Secure was not configured correctly. |
+| `.noBodyReturned` | 4 | No body was returned from the API. |
+| `.canceled` | 5 | User canceled the 3DS 2 flow. |
+| `.invalidAPIClient` | 6 | The `BTAPIClient` was invalid or missing. |
+| `.jsonSerializationFailure` | 7 | The request could not be serialized. |
+| `.deallocated` | 8 | `BTThreeDSecureClient` was deallocated. |
+| `.exceededTimeoutLimit` | 9 | User exceeded the timeout limit. |
+
+Error domain: `com.braintreepayments.BTThreeDSecureFlowErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeThreeDSecure
+    import BraintreeCard
+
+    class CheckoutViewController: UIViewController, BTThreeDSecureRequestDelegate {
+
+        let threeDSecureClient = BTThreeDSecureClient(authorization: "CLIENT_TOKEN")
+
+        func performThreeDSecure(nonce: String) {
+            let request = BTThreeDSecureRequest(amount: "10.00", nonce: nonce)
+            request.threeDSecureRequestDelegate = self
+
+            Task {
+                do {
+                    let result = try await threeDSecureClient.start(request)
+                    // Send result.tokenizedCard?.nonce to your server
+                    print("Updated nonce: \(result.tokenizedCard?.nonce ?? "")")
+                } catch {
+                    print("3DS failed: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        func onLookupComplete(
+            _ request: BTThreeDSecureRequest,
+            lookupResult: BTThreeDSecureResult,
+            next: @escaping () -> Void
+        ) {
+            // Inspect lookupResult, then continue
+            next()
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeThreeDSecure
+
+    class CheckoutViewController: UIViewController, BTThreeDSecureRequestDelegate {
+
+        let threeDSecureClient = BTThreeDSecureClient(authorization: "CLIENT_TOKEN")
+
+        func performThreeDSecure(nonce: String) {
+            let request = BTThreeDSecureRequest(amount: "10.00", nonce: nonce)
+            request.threeDSecureRequestDelegate = self
+
+            threeDSecureClient.start(request) { result, error in
+                if let error {
+                    print("3DS failed: \(error.localizedDescription)")
+                    return
+                }
+                // Send result?.tokenizedCard?.nonce to your server
+                print("Updated nonce: \(result?.tokenizedCard?.nonce ?? "")")
+            }
+        }
+
+        func onLookupComplete(
+            _ request: BTThreeDSecureRequest,
+            lookupResult: BTThreeDSecureResult,
+            next: @escaping () -> Void
+        ) {
+            next()
+        }
+    }
+    ```
+  </Tab>
+</Tabs>

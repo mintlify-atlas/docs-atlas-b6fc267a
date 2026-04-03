@@ -1,0 +1,219 @@
+---
+title: 'PayPal button'
+description: 'A branded SwiftUI PayPal payment button that drives Checkout and Vault tokenization flows with automatic loading and disabled state management.'
+---
+
+## Overview
+
+`PayPalButton` is a SwiftUI `View` that renders a branded PayPal button and drives the full tokenization flow when tapped. It supports both the **Checkout** (one-time payment) and **Vault** (save a payment method) flows.
+
+The button handles:
+- Showing a spinner while the tokenization request is in progress
+- Disabling itself while loading to prevent duplicate taps
+- Resetting to its default state if the user abandons the PayPal app-switch flow
+
+## Imports
+
+```swift
+import BraintreeUIComponents
+import BraintreePayPal
+```
+
+## Initialization
+
+There are two initializers—one for each PayPal flow.
+
+### Checkout flow
+
+Use `BTPayPalCheckoutRequest` for one-time payment tokenization.
+
+```swift
+PayPalButton(
+    authorization: "your-client-token-or-tokenization-key",
+    universalLink: URL(string: "https://example.com/braintree-payments")!,
+    fallbackURLScheme: "com.my-app.payments", // optional
+    request: BTPayPalCheckoutRequest(amount: "10.00"),
+    color: .blue,
+    width: 300
+) { nonce, error in
+    if let nonce {
+        // Send nonce.nonce to your server to create a transaction
+    } else if let error {
+        // Handle the error
+    }
+}
+```
+
+### Vault flow
+
+Use `BTPayPalVaultRequest` to save a PayPal account for future payments.
+
+```swift
+PayPalButton(
+    authorization: "your-client-token-or-tokenization-key",
+    universalLink: URL(string: "https://example.com/braintree-payments")!,
+    fallbackURLScheme: "com.my-app.payments", // optional
+    request: BTPayPalVaultRequest(enablePayPalAppSwitch: true),
+    color: .black,
+    width: 300
+) { nonce, error in
+    if let nonce {
+        // Send nonce.nonce to your server to vault the payment method
+    } else if let error {
+        // Handle the error
+    }
+}
+```
+
+## Parameters
+
+<ParamField path="authorization" type="String" required>
+  A valid Braintree client token or tokenization key.
+</ParamField>
+
+<ParamField path="universalLink" type="URL" required>
+  The HTTPS URL used for the PayPal app-switch return flow. Must be allow-listed in your Braintree Control Panel.
+</ParamField>
+
+<ParamField path="fallbackURLScheme" type="String">
+  A custom URL scheme used as a fallback if the universal link fails. Pass only the scheme name—no `://` suffix (e.g., `"com.my-app.payments"`). The scheme must be registered in your app's `Info.plist` and allow-listed with Braintree.
+</ParamField>
+
+<ParamField path="request" type="BTPayPalCheckoutRequest | BTPayPalVaultRequest" required>
+  The PayPal request object. Pass a `BTPayPalCheckoutRequest` for one-time payments or a `BTPayPalVaultRequest` to save a payment method.
+</ParamField>
+
+<ParamField path="color" type="PayPalButtonColor">
+  The button color. Defaults to `.blue`. See [button colors](#button-colors) below.
+</ParamField>
+
+<ParamField path="width" type="CGFloat">
+  The width of the button in points. Clamped to a minimum of **131** and a maximum of **300**. Defaults to `300`.
+</ParamField>
+
+<ParamField path="completion" type="(BTPayPalAccountNonce?, Error?) -> Void" required>
+  Called on the main thread after the tokenization attempt completes. Exactly one of `nonce` or `error` will be non-nil.
+</ParamField>
+
+## Completion handler
+
+```swift
+{ nonce, error in
+    if let nonce {
+        // nonce.nonce — the payment method nonce string to send to your server
+        // nonce.email — the PayPal account email (if available)
+        print("PayPal nonce: \(nonce.nonce)")
+    } else if let error {
+        print("PayPal error: \(error.localizedDescription)")
+    }
+}
+```
+
+<Note>
+  The button resets its loading state automatically before invoking the completion handler, so you do not need to manage the loading state yourself.
+</Note>
+
+## Button colors
+
+`PayPalButtonColor` controls the button background and logo tint.
+
+| Case | Background | Logo | Outline |
+|------|-----------|------|---------|
+| `.blue` (default) | `#60CDFF` | Black PayPal logo | None |
+| `.black` | Black | White PayPal logo | None |
+| `.white` | White | Black PayPal logo | 1 pt black border |
+
+```swift
+// Blue (default)
+PayPalButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTPayPalCheckoutRequest(amount: "10.00"),
+    color: .blue
+) { nonce, error in }
+
+// Black
+PayPalButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTPayPalCheckoutRequest(amount: "10.00"),
+    color: .black
+) { nonce, error in }
+
+// White
+PayPalButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTPayPalCheckoutRequest(amount: "10.00"),
+    color: .white
+) { nonce, error in }
+```
+
+## Width
+
+The `width` parameter is clamped between `131` and `300` points regardless of the value you pass.
+
+```swift
+// Respects maximum width — clamped to 300
+PayPalButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTPayPalVaultRequest(enablePayPalAppSwitch: true),
+    color: .black,
+    width: 350   // clamped to 300
+) { nonce, error in }
+
+// Respects minimum width — clamped to 131
+PayPalButton(
+    authorization: authorization,
+    universalLink: universalLink,
+    request: BTPayPalCheckoutRequest(amount: "10.00"),
+    color: .white,
+    width: 100   // clamped to 131
+) { nonce, error in }
+```
+
+## SwiftUI embedding
+
+`PayPalButton` is a plain SwiftUI `View`. Embed it inside any container.
+
+```swift
+import SwiftUI
+import BraintreeUIComponents
+import BraintreePayPal
+
+struct CheckoutView: View {
+    let authorization = "your-client-token-or-tokenization-key"
+    // swiftlint:disable:next force_unwrapping
+    let universalLink = URL(string: "https://example.com/braintree-payments")!
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Complete your purchase")
+                .font(.headline)
+
+            PayPalButton(
+                authorization: authorization,
+                universalLink: universalLink,
+                request: BTPayPalCheckoutRequest(amount: "10.00"),
+                color: .blue,
+                width: 300
+            ) { nonce, error in
+                if let nonce {
+                    submitNonceToServer(nonce.nonce)
+                } else if let error {
+                    showError(error)
+                }
+            }
+        }
+        .padding()
+    }
+
+    func submitNonceToServer(_ nonce: String) { /* ... */ }
+    func showError(_ error: Error) { /* ... */ }
+}
+```
+
+<Warning>
+  The `universalLink` URL must be a valid HTTPS URL and must be allow-listed in your Braintree Control Panel before it can be used for app-switch returns.
+</Warning>

@@ -1,0 +1,192 @@
+---
+title: 'Shopper Insights'
+description: "Personalize payment button order at checkout based on a shopper's payment history and preferences."
+---
+
+`BraintreeShopperInsights` lets you reorder payment method buttons based on what a shopper is most likely to use, improving conversion and repeat-purchase rates.
+
+<Warning>
+This module is in beta. Its public API may change or be removed in future releases. It works only with a **client token** — tokenization keys are not supported.
+</Warning>
+
+```swift
+import BraintreeShopperInsights
+```
+
+## Use case
+
+When a returning buyer reaches checkout, you can query the Braintree network to learn which payment methods they are enrolled in. Use the ranked recommendations to display PayPal and Venmo buttons in the order that matches the shopper's history — putting their preferred method first.
+
+## BTShopperInsightsClientV2
+
+### Initialization
+
+```swift
+let shopperInsightsClient = BTShopperInsightsClientV2(authorization: clientToken)
+```
+
+### Full integration flow
+
+<Steps>
+  <Step title="Create a customer session">
+    Build a `BTCustomerSessionRequest` with hashed contact information and app-installation signals, then open a session.
+
+    ```swift
+    let request = BTCustomerSessionRequest(
+        hashedEmail: sha256(email),             // SHA-256 hash of the customer's email
+        hashedPhoneNumber: sha256(phoneNumber), // SHA-256 hash of the customer's phone
+        payPalAppInstalled: shopperInsightsClient.isPayPalAppInstalled(),
+        venmoAppInstalled: shopperInsightsClient.isVenmoAppInstalled()
+    )
+
+    let sessionID = try await shopperInsightsClient.createCustomerSession(request: request)
+    ```
+
+    <Note>
+    Hash the customer's email and phone number with SHA-256 before passing them in. Never send plaintext PII.
+    </Note>
+  </Step>
+
+  <Step title="Update the session (optional)">
+    If additional information becomes available (e.g., cart items are finalized), update the existing session before fetching recommendations.
+
+    ```swift
+    let purchaseUnit = BTPurchaseUnit(amount: "49.99", currencyCode: "USD")
+    let updatedRequest = BTCustomerSessionRequest(
+        hashedEmail: sha256(email),
+        purchaseUnits: [purchaseUnit]
+    )
+
+    let updatedSessionID = try await shopperInsightsClient.updateCustomerSession(
+        request: updatedRequest,
+        sessionID: sessionID
+    )
+    ```
+  </Step>
+
+  <Step title="Generate recommendations">
+    Fetch ranked payment method recommendations for the session.
+
+    ```swift
+    let recommendations = try await shopperInsightsClient.generateCustomerRecommendations(
+        request: nil,
+        sessionID: sessionID
+    )
+    ```
+  </Step>
+
+  <Step title="Reorder payment buttons">
+    Use `recommendations.paymentRecommendations` to sort your payment buttons before rendering them.
+
+    ```swift
+    guard let paymentRecs = recommendations.paymentRecommendations else {
+        // Fall back to default button order
+        renderDefaultButtons()
+        return
+    }
+
+    // Sort by recommendedPriority (lower number = higher priority)
+    let sorted = paymentRecs.sorted { $0.recommendedPriority < $1.recommendedPriority }
+
+    for rec in sorted {
+        switch rec.paymentOption {
+        case "PAYPAL":
+            renderPayPalButton()
+        case "VENMO":
+            renderVenmoButton()
+        default:
+            break
+        }
+    }
+    ```
+  </Step>
+
+  <Step title="Send analytics events">
+    Report when payment buttons are presented and selected. This data improves future recommendations.
+
+    ```swift
+    // When the button is shown to the buyer
+    shopperInsightsClient.sendPresentedEvent(
+        for: .payPal,
+        presentmentDetails: BTPresentmentDetails(
+            buttonOrder: .first,
+            experimentType: .recommended,
+            pageType: .checkout
+        ),
+        sessionID: sessionID
+    )
+
+    // When the buyer taps the button
+    shopperInsightsClient.sendSelectedEvent(for: .payPal, sessionID: sessionID)
+    ```
+  </Step>
+</Steps>
+
+## BTCustomerSessionRequest
+
+<AccordionGroup>
+  <Accordion title="Parameters">
+    | Parameter | Type | Description |
+    |---|---|---|
+    | `hashedEmail` | `String?` | SHA-256 hash of the customer's email address. |
+    | `hashedPhoneNumber` | `String?` | SHA-256 hash of the customer's phone number. |
+    | `payPalAppInstalled` | `Bool?` | Whether the PayPal app is installed. Use `isPayPalAppInstalled()`. |
+    | `venmoAppInstalled` | `Bool?` | Whether the Venmo app is installed. Use `isVenmoAppInstalled()`. |
+    | `purchaseUnits` | `[BTPurchaseUnit]?` | List of purchase units with amount and currency code. |
+  </Accordion>
+</AccordionGroup>
+
+## BTCustomerRecommendationsResult
+
+| Property | Type | Description |
+|---|---|---|
+| `sessionID` | `String?` | The session ID associated with these recommendations. |
+| `isInPayPalNetwork` | `Bool?` | Whether the shopper is a known PayPal network member. |
+| `paymentRecommendations` | `[BTPaymentOptions]?` | Ranked list of payment options. |
+
+Each `BTPaymentOptions` entry contains:
+
+| Property | Type | Description |
+|---|---|---|
+| `paymentOption` | `String` | Payment method identifier (e.g., `"PAYPAL"`, `"VENMO"`). |
+| `recommendedPriority` | `Int` | Rank — lower values indicate higher priority. |
+
+## BTButtonOrder
+
+Use `BTButtonOrder` to express button position in analytics events.
+
+```swift
+public enum BTButtonOrder: String {
+    case first   = "1"
+    case second  = "2"
+    case third   = "3"
+    case fourth  = "4"
+    case fifth   = "5"
+    case sixth   = "6"
+    case seventh = "7"
+    case eighth  = "8"
+    case other   = "other"
+}
+```
+
+## BTButtonType
+
+```swift
+public enum BTButtonType: String {
+    case payPal         = "PayPal"
+    case payPalPayLater = "PayPal_Pay_Later"
+    case venmo          = "Venmo"
+    case other          = "Other"
+}
+```
+
+## App installation checks
+
+`BTShopperInsightsClientV2` exposes two helpers to detect app availability before creating a session:
+
+```swift
+let isPayPalInstalled = shopperInsightsClient.isPayPalAppInstalled()
+let isVenmoInstalled  = shopperInsightsClient.isVenmoAppInstalled()
+```
+
+Pass these values directly into `BTCustomerSessionRequest` so the recommendations engine can account for native app availability.

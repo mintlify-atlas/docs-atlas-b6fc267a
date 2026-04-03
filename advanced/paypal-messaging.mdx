@@ -1,0 +1,192 @@
+---
+title: 'PayPal Messaging'
+description: 'Display Pay Later and PayPal Credit promotional messages to buyers at checkout.'
+---
+
+`BraintreePayPalMessaging` renders Pay Later and PayPal Credit promotional banners inside your app. Showing financing options at the point of purchase increases average order value and conversion.
+
+<Warning>
+This module is in beta. Its public API may change or be removed in future releases. Messaging is currently supported only for buyers located in the US. Merchants domiciled outside the US must set `buyerCountry` to reach US-based buyers.
+</Warning>
+
+```swift
+import BraintreePayPalMessaging
+```
+
+## How it works
+
+`BTPayPalMessagingView` is a `UIView` subclass that wraps the `PayPalMessages.xcframework`. It fetches your PayPal client ID from the Braintree configuration and delegates rendering to the underlying PayPal Messages SDK.
+
+## UIKit integration
+
+<Steps>
+  <Step title="Create the view">
+    Initialize `BTPayPalMessagingView` with your authorization string and optionally configure a `BTPayPalMessagingRequest`.
+
+    ```swift
+    let request = BTPayPalMessagingRequest(
+        amount: 99.99,
+        pageType: .productDetails,
+        offerType: .payLaterShortTerm,
+        logoType: .inline,
+        textAlignment: .right,
+        color: .black
+    )
+
+    let messagingView = BTPayPalMessagingView(authorization: clientToken)
+    messagingView.delegate = self
+    ```
+  </Step>
+
+  <Step title="Add to your view hierarchy">
+    Add `messagingView` to your layout and call `start(_:)` to begin fetching and rendering the message.
+
+    ```swift
+    view.addSubview(messagingView)
+    messagingView.translatesAutoresizingMaskIntoConstraints = false
+
+    NSLayoutConstraint.activate([
+        messagingView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+        messagingView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+        messagingView.topAnchor.constraint(equalTo: priceLabel.bottomAnchor, constant: 8)
+    ])
+
+    messagingView.start(request)
+    ```
+  </Step>
+
+  <Step title="Implement the delegate">
+    Conform to `BTPayPalMessagingDelegate` to respond to messaging lifecycle events.
+
+    ```swift
+    extension ProductViewController: BTPayPalMessagingDelegate {
+        func willAppear(_ payPalMessagingView: BTPayPalMessagingView) {
+            // Message is loading — optionally show a placeholder
+        }
+
+        func didAppear(_ payPalMessagingView: BTPayPalMessagingView) {
+            // Message rendered successfully
+        }
+
+        func didSelect(_ payPalMessagingView: BTPayPalMessagingView) {
+            // Buyer tapped the message
+        }
+
+        func willApply(_ payPalMessagingView: BTPayPalMessagingView) {
+            // Buyer started a PayPal Credit application
+        }
+
+        func onError(_ payPalMessagingView: BTPayPalMessagingView, error: Error) {
+            // Handle the error — optionally hide the view
+            payPalMessagingView.isHidden = true
+        }
+    }
+    ```
+  </Step>
+</Steps>
+
+## SwiftUI integration
+
+Use `BTPayPalMessagingView.Representable`, which conforms to `UIViewRepresentable`.
+
+```swift
+import SwiftUI
+import BraintreePayPalMessaging
+
+struct ProductView: View {
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("$99.99")
+                .font(.title)
+
+            BTPayPalMessagingView.Representable(
+                authorization: clientToken,
+                request: BTPayPalMessagingRequest(
+                    amount: 99.99,
+                    pageType: .productDetails,
+                    offerType: .payLaterShortTerm
+                ),
+                delegate: messagingDelegate
+            )
+            .frame(height: 20)
+
+            // rest of product UI...
+        }
+    }
+}
+```
+
+## BTPayPalMessagingRequest configuration
+
+All parameters are optional. Omitting `amount` renders a generic financing message without a specific installment calculation.
+
+<AccordionGroup>
+  <Accordion title="Content options">
+    <ParamField body="amount" type="Double?" optional>
+      Price in the buyer's currency (e.g., `99.99`). Drives installment calculations in the message copy.
+    </ParamField>
+
+    <ParamField body="pageType" type="BTPayPalMessagingPageType?" optional>
+      The screen context where the message appears. Controls which message variant is displayed.
+
+      | Value | Description |
+      |---|---|
+      | `.home` | Home screen |
+      | `.productDetails` | Individual product page |
+      | `.cart` | Shopping cart |
+      | `.miniCart` | Popover/mini cart |
+      | `.checkout` | Checkout screen |
+      | `.searchResults` | Search results page |
+    </ParamField>
+
+    <ParamField body="offerType" type="BTPayPalMessagingOfferType?" optional>
+      Preferred financing offer to promote. Defaults to the best available offer for the amount.
+
+      | Value | Description |
+      |---|---|
+      | `.payLaterShortTerm` | Pay Later short-term installment |
+      | `.payLaterLongTerm` | Pay Later long-term installments |
+      | `.payLaterPayInOne` | Pay Later deferred payment |
+      | `.payPalCreditNoInterest` | PayPal Credit no-interest offer |
+    </ParamField>
+
+    <ParamField body="buyerCountry" type="String?" optional>
+      ISO country code of the buyer. Required for merchants outside the US to reach US buyers.
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="Visual options">
+    <ParamField body="logoType" type="BTPayPalMessagingLogoType" optional>
+      How the PayPal logo is rendered within the message. Defaults to `.inline`.
+    </ParamField>
+
+    <ParamField body="textAlignment" type="BTPayPalMessagingTextAlignment" optional>
+      Text alignment within the message view. Defaults to `.right`.
+    </ParamField>
+
+    <ParamField body="color" type="BTPayPalMessagingColor" optional>
+      Color scheme for the message text and logo. Defaults to `.black`.
+
+      | Value | Description |
+      |---|---|
+      | `.black` | Black text with color logo |
+      | `.white` | White text with white logo |
+      | `.monochrome` | Black text with black logo |
+      | `.grayscale` | Black text with desaturated logo |
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+## BTPayPalMessagingDelegate
+
+| Method | When called |
+|---|---|
+| `willAppear(_:)` | The message begins fetching data. |
+| `didAppear(_:)` | The message has rendered successfully. |
+| `didSelect(_:)` | The buyer tapped the message. |
+| `willApply(_:)` | The buyer started a PayPal Credit application. |
+| `onError(_:error:)` | The message encountered an error during load or render. |
+
+## PayPalMessages framework dependency
+
+`BTPayPalMessagingView` delegates rendering to `PayPalMessages.xcframework` (v1.0.0), which is vendored in the repository under `Frameworks/`. Do not update this framework independently.

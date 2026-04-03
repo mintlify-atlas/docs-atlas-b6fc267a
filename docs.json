@@ -1,122 +1,106 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Braintree iOS SDK",
+  "theme": "luma",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#043484",
+    "light": "#049cde",
+    "dark": "#043484"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/32c6cb1b-792c-4af1-b5e3-10e59d9cba66.png",
+  "logo": {
+    "light": "https://media.brand.dev/f1946dfd-fbb8-48dd-a2b3-2ac34fefba5c.svg",
+    "dark": "https://media.brand.dev/f1946dfd-fbb8-48dd-a2b3-2ac34fefba5c.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/braintree/braintree_ios"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/braintree/braintree_ios"
+    }
+  },
   "navigation": {
     "tabs": [
       {
         "tab": "Guides",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Payment Methods",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "payment-methods/credit-cards",
+              "payment-methods/paypal",
+              "payment-methods/venmo",
+              "payment-methods/apple-pay",
+              "payment-methods/local-payments",
+              "payment-methods/sepa-direct-debit"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Advanced Features",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "advanced/3d-secure",
+              "advanced/data-collector",
+              "advanced/shopper-insights",
+              "advanced/american-express",
+              "advanced/paypal-messaging"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "UI Components",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "ui-components/payment-buttons",
+              "ui-components/paypal-button",
+              "ui-components/venmo-button"
+            ]
+          },
+          {
+            "group": "Migration & Support",
+            "pages": [
+              "migration/v7-migration",
+              "migration/sdk-versions",
+              "migration/troubleshooting"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Core",
             "pages": [
-              "api-reference/introduction"
+              "api/braintree-core",
+              "api/bt-api-client",
+              "api/bt-payment-method-nonce"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Payment Clients",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/bt-card-client",
+              "api/bt-paypal-client",
+              "api/bt-venmo-client",
+              "api/bt-apple-pay-client",
+              "api/bt-three-d-secure-client",
+              "api/bt-local-payment-client",
+              "api/bt-sepa-direct-debit-client",
+              "api/bt-data-collector"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

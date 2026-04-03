@@ -1,0 +1,290 @@
+---
+title: 'BTLocalPaymentClient'
+description: 'Process local and alternative payment methods using the Braintree iOS SDK.'
+---
+
+`BTLocalPaymentClient` initiates a browser-based local payment flow (e.g., iDEAL, SOFORT, Bancontact) and returns a `BTLocalPaymentResult` on success.
+
+```swift
+import BraintreeLocalPayment
+```
+
+## Initialization
+
+```swift
+public init(authorization: String)
+```
+
+<ParamField path="authorization" type="String" required>
+  A valid client token or tokenization key used to authorize API calls.
+</ParamField>
+
+## Methods
+
+### start
+
+Starts a payment flow using a `BTLocalPaymentRequest`.
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    public func start(_ request: BTLocalPaymentRequest) async throws -> BTLocalPaymentResult
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    public func start(_ request: BTLocalPaymentRequest, completion: @escaping (BTLocalPaymentResult?, Error?) -> Void)
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField path="request" type="BTLocalPaymentRequest" required>
+  A local payment request object. See [BTLocalPaymentRequest](#btlocalpaymentrequest) below.
+</ParamField>
+
+<ResponseField name="BTLocalPaymentResult" type="object">
+  The tokenized local payment result. See [BTLocalPaymentResult](#btlocalpaymentresult) below.
+</ResponseField>
+
+## BTLocalPaymentRequest
+
+Used to initialize a local payment flow.
+
+```swift
+public init(
+    paymentType: String,
+    amount: String,
+    currencyCode: String,
+    paymentTypeCountryCode: String? = nil,
+    merchantAccountID: String? = nil,
+    address: BTPostalAddress? = nil,
+    displayName: String? = nil,
+    email: String? = nil,
+    givenName: String? = nil,
+    surname: String? = nil,
+    phone: String? = nil,
+    isShippingAddressRequired: Bool = false,
+    bic: String? = nil
+)
+```
+
+<ParamField path="paymentType" type="String" required>
+  The type of local payment (e.g., `"ideal"`, `"sofort"`, `"bancontact"`).
+</ParamField>
+
+<ParamField path="amount" type="String" required>
+  The amount for the transaction.
+</ParamField>
+
+<ParamField path="currencyCode" type="String" required>
+  A valid ISO currency code for the transaction. Defaults to the merchant currency code if not set.
+</ParamField>
+
+<ParamField path="paymentTypeCountryCode" type="String">
+  The country code of the local payment. Determines which banks are presented to the customer for payment types supported in multiple countries.
+</ParamField>
+
+<ParamField path="merchantAccountID" type="String">
+  A non-default merchant account to use for tokenization.
+</ParamField>
+
+<ParamField path="address" type="BTPostalAddress">
+  The address of the customer.
+</ParamField>
+
+<ParamField path="displayName" type="String">
+  The merchant name displayed inside the local payment flow.
+</ParamField>
+
+<ParamField path="email" type="String">
+  Payer email of the customer.
+</ParamField>
+
+<ParamField path="givenName" type="String">
+  Given (first) name of the customer.
+</ParamField>
+
+<ParamField path="surname" type="String">
+  Surname (last name) of the customer.
+</ParamField>
+
+<ParamField path="phone" type="String">
+  Phone number of the customer.
+</ParamField>
+
+<ParamField path="isShippingAddressRequired" type="Bool" default="false">
+  Indicates whether the payment needs to be shipped. Set to `false` for digital goods.
+</ParamField>
+
+<ParamField path="bic" type="String">
+  Bank Identification Code of the customer. Specific to iDEAL transactions.
+</ParamField>
+
+<ParamField path="localPaymentFlowDelegate" type="BTLocalPaymentRequestDelegate">
+  Required delegate that receives the payment ID before the flow starts. Set this before calling `start`.
+</ParamField>
+
+## BTLocalPaymentRequestDelegate
+
+A protocol your class must implement to receive the payment ID before the flow starts.
+
+```swift
+@objc public protocol BTLocalPaymentRequestDelegate {
+    func localPaymentStarted(
+        _ request: BTLocalPaymentRequest,
+        paymentID: String,
+        start: @escaping () -> Void
+    )
+}
+```
+
+<Note>
+  You must call `start()` inside `localPaymentStarted` to continue the flow. Use this callback to set up webhooks using the provided `paymentID` before the user is sent to the payment authorization web page.
+</Note>
+
+## BTLocalPaymentResult
+
+Contains information about a completed local payment.
+
+<ResponseField name="nonce" type="String" required>
+  The one-time use payment method nonce. Send this to your server.
+</ResponseField>
+
+<ResponseField name="type" type="String">
+  The type of the tokenized payment.
+</ResponseField>
+
+<ResponseField name="email" type="String">
+  Payer's email address.
+</ResponseField>
+
+<ResponseField name="firstName" type="String">
+  Payer's first name.
+</ResponseField>
+
+<ResponseField name="lastName" type="String">
+  Payer's last name.
+</ResponseField>
+
+<ResponseField name="phone" type="String">
+  Payer's phone number.
+</ResponseField>
+
+<ResponseField name="payerID" type="String">
+  Payer ID associated with this transaction.
+</ResponseField>
+
+<ResponseField name="clientMetadataID" type="String">
+  Client metadata ID associated with this transaction.
+</ResponseField>
+
+<ResponseField name="billingAddress" type="BTPostalAddress">
+  The billing address.
+</ResponseField>
+
+<ResponseField name="shippingAddress" type="BTPostalAddress">
+  The shipping address.
+</ResponseField>
+
+## Error handling
+
+`BTLocalPaymentClient` throws `BTLocalPaymentError` values on failure.
+
+| Case | Code | Description |
+|------|------|-------------|
+| `.unknown` | 0 | An unknown error occurred. |
+| `.disabled` | 1 | Local Payments are disabled. Enable PayPal in the Braintree Control Panel. |
+| `.appSwitchFailed` | 2 | Failed to switch to the browser. |
+| `.integration` | 3 | SDK integrated incorrectly. `localPaymentFlowDelegate` cannot be `nil`. |
+| `.noAccountData` | 4 | No payment flow account data returned. |
+| `.canceled(String)` | 5 | Flow was canceled by the user. |
+| `.failedToCreateNonce` | 6 | Missing `nonce` key in the account response. |
+| `.fetchConfigurationFailed` | 7 | Failed to fetch Braintree configuration. |
+| `.missingRedirectURL` | 8 | No redirect URL available for payment authorization. |
+| `.missingReturnURL` | 9 | `ASWebAuthenticationSession` returned a nil URL. |
+| `.webSessionError(Error)` | 10 | `ASWebAuthenticationSession` failed. |
+
+Error domain: `com.braintreepayments.BTLocalPaymentErrorDomain`
+
+## Code example
+
+<Tabs>
+  <Tab title="async/await">
+    ```swift
+    import BraintreeLocalPayment
+
+    class CheckoutViewController: UIViewController, BTLocalPaymentRequestDelegate {
+
+        let localPaymentClient = BTLocalPaymentClient(authorization: "CLIENT_TOKEN")
+
+        func startIDeal() {
+            let request = BTLocalPaymentRequest(
+                paymentType: "ideal",
+                amount: "10.00",
+                currencyCode: "EUR"
+            )
+            request.givenName = "Jan"
+            request.surname = "Jansen"
+            request.email = "jan@example.com"
+            request.localPaymentFlowDelegate = self
+
+            Task {
+                do {
+                    let result = try await localPaymentClient.start(request)
+                    // Send result.nonce to your server
+                    print("Nonce: \(result.nonce)")
+                } catch {
+                    print("Local payment failed: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        func localPaymentStarted(
+            _ request: BTLocalPaymentRequest,
+            paymentID: String,
+            start: @escaping () -> Void
+        ) {
+            // Set up webhook for paymentID, then continue
+            start()
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Completion handler">
+    ```swift
+    import BraintreeLocalPayment
+
+    class CheckoutViewController: UIViewController, BTLocalPaymentRequestDelegate {
+
+        let localPaymentClient = BTLocalPaymentClient(authorization: "CLIENT_TOKEN")
+
+        func startIDeal() {
+            let request = BTLocalPaymentRequest(
+                paymentType: "ideal",
+                amount: "10.00",
+                currencyCode: "EUR"
+            )
+            request.givenName = "Jan"
+            request.email = "jan@example.com"
+            request.localPaymentFlowDelegate = self
+
+            localPaymentClient.start(request) { result, error in
+                if let error {
+                    print("Local payment failed: \(error.localizedDescription)")
+                    return
+                }
+                print("Nonce: \(result?.nonce ?? "")")
+            }
+        }
+
+        func localPaymentStarted(
+            _ request: BTLocalPaymentRequest,
+            paymentID: String,
+            start: @escaping () -> Void
+        ) {
+            start()
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
